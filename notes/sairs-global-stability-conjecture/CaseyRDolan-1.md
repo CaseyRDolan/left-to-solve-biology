@@ -1,30 +1,42 @@
-# Global asymptotic stability in the Section 3 rate range, checked in Lean
+# A Lean proof of global asymptotic stability for constant-rate SAIRS
 
-This note supports [PR 769](https://github.com/lefttosolve-bio/left-to-solve-biology/pull/769). It leaves the certified volume and the two boxes unchanged. The Lean theorems cover the continuous parameter region containing both boxes. The file is self-contained apart from Mathlib.
+This note accompanies [PR 769](https://github.com/lefttosolve-bio/left-to-solve-biology/pull/769). It contains the complete source for a proposed resolution of [Ottaviano, Sensi and Sottile, Conjecture 15](https://arxiv.org/abs/2109.05122). The certified computation in this PR still claims only the volume of the two boxes. Its script plays no role in the Lean verification.
 
-## Statement and scope
+## What to review
 
-Let $a=\alpha+\delta_A+\mu$, $b=\delta_I+\mu$, $P=b\beta_A+\alpha\beta_I$ and $M=\max(a,b)$. Assume constant nonnegative rates with $\mu,\alpha,\beta_I>0$ and
+The main theorem is `SAIRS.Params.conjecture15` at the end of the Lean block. Compare `SAIRS.Params`, `SAIRS.admissible`, `SAIRS.Params.rhs` and `SAIRS.Params.Solution` with the paper. The four components are ordered $(S,A,I,R)$. The parameters `p`, `q`, `g`, `da` and `di` denote $\beta_A,\beta_I,\gamma,\delta_A,\delta_I$.
+
+Assume nonnegative constant rates, with $\mu,\alpha,\beta_I>0$, and
 
 $$
-R_0>1,\qquad \beta_A\le\beta_I,\qquad \beta_A M<P,\qquad \gamma<M .
+1<\left(\beta_A+\frac{\alpha\beta_I}{\delta_I+\mu}\right)
+\frac{\gamma+\mu}{(\alpha+\delta_A+\mu)(\nu+\gamma+\mu)}.
 $$
 
-For every forward solution on the unit simplex with $A(0)+I(0)>0$, `SAIRS.Model.four_limits` proves convergence of all four compartments to the endemic equilibrium. It starts from the four original equations for positive times and right continuity of the three independent coordinates at zero. It includes trajectories starting with one infected compartment zero and permits $\beta_A=0$ and $\gamma=0$.
+The domain is the nonnegative unit simplex with $A+I>0$. This covers the relative interior and includes initial states with one of $A,I$ equal to zero. The edge $A=I=0$ is invariant and cannot converge to the endemic equilibrium. The proof allows $\beta_A=0$, $\nu=0$ and $\gamma=0$ and imposes no comparison between $\beta_A$ and $\delta_I$.
 
-`SAIRS.Model.global_stability` combines attraction with Lyapunov stability in the max norm on $(S,A,I)$. The identity $R=1-S-A-I$ recovers the fourth coordinate. The theorem quantifies over forward solutions that stay on the simplex. Construction of global solutions from initial data and convergence for the other rate ranges in the [manuscript](../../evidence/sairs-global-stability-conjecture/CaseyRDolan-1/README.md) remain outside this formalization.
+`Solution` requires continuity for $t\ge 0$ and the four equations for $t>0$. The theorem proves the following conclusions.
+
+1. The specified endemic equilibrium belongs to the domain, is stationary and is the only stationary point there.
+2. Every admissible initial condition has a forward solution. Two forward solutions with the same initial state agree for all nonnegative times. The separate theorem `SAIRS.Params.continuation` extends finite solution segments.
+3. Every such solution stays in the domain and tends to the endemic equilibrium.
+4. For every $\varepsilon>0$ there is a $\delta>0$ that keeps the entire forward trajectory within $\varepsilon$ of equilibrium whenever its initial distance is below $\delta$. This uses the maximum distance on all four coordinates.
 
 ## Proof outline
 
-1. `SAIRS.Params.equilibrium` and `endemic_unique` give existence and uniqueness of the endemic equilibrium. The latter uses $I>0$.
-2. `SAIRS.Params.Flow.interior_limit` proves that $S,A,I$ are positive at every limit point as time tends to infinity. The proof uses the barrier $(A+\theta I)\exp(-c(S-S_0)^2/2)$. Its derivative is positive when the barrier is sufficiently small. This step and the local stability proof require only the basic rate signs and $R_0>1$.
-3. `LongTime.Orbit.stationary` proves a zero derivative at extrema on the limit set. Applied first to $S$ and then to $r=I'/I$, it places the trajectory tail in the domain of the logarithmic energy from Section 3.
-4. `SAIRS.Model.section_three` checks the energy derivative, including the integral term and the mixed logarithmic bound. `LongTime.Orbit.lyapunov` implies that the derivative vanishes on the limit set. Thus $S=ab/P$ and $I'=0$ there. Stationarity of $S$ then forces the remaining coordinates. The earlier periodic-orbit exclusion is retained.
-5. `SAIRS.Params.stability` gives an explicit local quadratic Lyapunov argument using the strict cubic Hurwitz inequality. The proof controls the nonlinear remainder by continuity on a unit sphere and proves the $\varepsilon,\delta$ assertion by a first-exit argument.
+The [manuscript](../../evidence/sairs-global-stability-conjecture/CaseyRDolan-1/README.md) describes the strategy. The formalization makes the following choices.
+
+- `Flow.interior_limit` proves persistence in all rate cases. The derivative of $(A+\theta I)\exp(-c(S-S_0)^2/2)$ is positive when this quantity is sufficiently small along a trajectory. Extrema on the limit set then give positivity of $S,A,I$.
+- `LongTime.Orbit.stationary` uses a speed bound and the mean value theorem at extrema on the limit set. `LongTime.Orbit.lyapunov` shows that a nonincreasing energy has zero derivative on that set. For these equations, $I'=0$ throughout the limit set already forces convergence.
+- `Params.stability` proves the local assertion using a quadratic Lyapunov function built from the cubic Hurwitz inequality. It controls the nonlinear remainder on a compact sphere and uses a first-exit argument.
+- `Params.global_stability` combines the rate cases. The extra restrictions in `SAIRS.Model` are local to Section 3. Section 4 uses the state itself to represent the auxiliary filter, with a separate quadratic storage function at the singular parameter value. Section 5 includes $mC=D$.
+- In Section 6 the formal proof uses the kinetic correction $j_6 r^2/(2H)$ in unscaled coordinates, where $H=1+\beta_A r/P$. `Last.form_sign` verifies the resulting inequality by completing a square. This differs from the correction in the manuscript.
+- For Section 7, `Certificate.four_forms` checks the matrices directly. Each of 16 endpoint families uses four cubic Bernstein coefficient matrices. Lean verifies all four variants of each of these 64 matrices, the polynomial identities, interpolation and model bounds. No external numerical result is assumed.
+- `Params.extended_solution` uses Picard–Lindelöf on finite intervals for a bounded Lipschitz extension. `Params.invariant` proves that valid starting points stay in the simplex, where the extension agrees with the equations. `Params.unique_segment` gives uniqueness for the original equations independently of any bound on the trajectory.
 
 ## Replay
 
-From a checkout with the repository's Lean and Mathlib dependencies available, extract the single Lean block and run the commands below. The final command replays the module's declarations against its imports.
+From a checkout with the repository's Lean 4.33.1 and Mathlib dependencies available, extract and check the single Lean block.
 
 ```sh
 sed -n '/^```lean$/,/^```$/p' notes/sairs-global-stability-conjecture/CaseyRDolan-1.md | sed '1d;$d' > SAIRSConvergence.lean
@@ -32,7 +44,7 @@ lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=
 lake env sh -c 'LEAN_PATH="$PWD:$LEAN_PATH" leanchecker -v SAIRSConvergence'
 ```
 
-Local replay used Lean 4.33.1. All printed axiom reports list only `propext`, `Classical.choice` and `Quot.sound`. Source SHA-256 is `e8a9506030830a959d81d95becaa97feed45205145d6b6ec0e73e19bbf024ba0`.
+The clean local compile and replay passed. The main theorem depends only on `propext`, `Classical.choice` and `Quot.sound`. The extracted source has SHA-256 `f986d0bee55941c5ab6f742d5e03182f642b27fd077e6ee40c5a8da25560cd49`. The problem currently uses the `certified` route. This note supplies the formalization for review and does not assert an upstream Lean verdict.
 
 ```lean
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
@@ -43,30 +55,35 @@ import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.NormNum
 import Mathlib.Analysis.Calculus.Deriv.Prod
+import Mathlib.Analysis.ODE.ExistUnique
 
 /-!
-# Long-time behavior of the constant-rate SAIRS model
+# Global asymptotic stability for the constant-rate SAIRS model
 
 Formal companion to Left to Solve Biology PR 769
 https://github.com/lefttosolve-bio/left-to-solve-biology/pull/769
 
-Run in a matching Mathlib project with Lean 4.33.1
+In a matching Mathlib project with Lean 4.33.1 run
     lake env lean SAIRSConvergence.lean
 
-SAIRS.Params.Flow encodes a forward solution on the simplex. The initial
-condition allows either A or I to be zero and requires A + I > 0.
-SAIRS.Params.Flow.interior_limit proves persistence when R₀ > 1.
+SAIRS.Params has eight nonnegative constant rates, with μ, α and β_I
+strictly positive. The additional rate assumptions in SAIRS.Model
+are local to one case. The overall theorem is in SAIRS.Params.
+
+SAIRS.Params.Flow encodes a forward solution on the simplex with A + I > 0
+initially. Either infected compartment may initially be zero.
 SAIRS.Params.equilibrium and endemic_unique establish the equilibrium facts.
+SAIRS.Params.Flow.interior_limit proves persistence when R₀ > 1.
+SAIRS.Params.stability proves Lyapunov stability.
+SAIRS.Params.global_stability covers all rate orderings above threshold.
+SAIRS.Params.four_limits gives all four limits from the original equations.
 
-SAIRS.Params.stability proves Lyapunov stability in all rate sectors.
-SAIRS.Model.global_stability combines it with convergence in Section 3.
-SAIRS.Model.four_limits starts with the original four ODEs and gives all four
-limits in the rate sector defined by SAIRS.Model. SAIRS.Model.periodic_constant
-also treats periodic solutions on the excluded disease-free face.
+SAIRS.Params.continuation shows every admissible solution segment extends.
+SAIRS.Params.conjecture15 is the main result, stated directly in the four
+original coordinates. See Params.rhs, Params.Solution and SAIRS.admissible
+near the end. Solution does not assume invariance or convergence.
 
-For this sector β_A ≤ β_I, β_A max(a,b) < b β_A + α β_I and γ < max(a,b),
-where a = α + δ_A + μ and b = δ_I + μ. For all results, rates are constant
-and nonnegative, with μ, α and β_I strictly positive.
+All arithmetic certificates used in the argument are checked here in Lean.
 -/
 noncomputable section
 namespace SAIRS
@@ -2163,4 +2180,2235 @@ end
 #print axioms SAIRS.Params.equilibrium
 #print axioms SAIRS.Params.endemic_unique
 #print axioms SAIRS.Params.Flow.interior_limit
+
+noncomputable section
+open Set Filter Topology LongTime Real
+namespace SAIRS.Params
+variable (b : Params)
+
+def j := b.C-b.m
+def d := b.D-b.m*b.j
+def U (x : State) := -b.α*(x.1-b.Se)-b.dI x
+def dv (x : State) := b.α*b.dA x-b.B*b.dI x
+def dU (x : State) := -b.m*b.U x + b.D*b.z x + b.j*b.dI x
+def df (x : State) := b.p*b.dA x+b.q*b.dI x
+
+@[fun_prop] theorem contZ : Continuous b.z := by unfold z; fun_prop
+@[fun_prop] theorem contU : Continuous b.U := by unfold U; fun_prop
+@[fun_prop] theorem contV' : Continuous b.dv := by unfold dv; fun_prop
+@[fun_prop] theorem contU' : Continuous b.dU := by unfold dU; fun_prop
+@[fun_prop] theorem contF' : Continuous b.df := by unfold df; fun_prop
+
+theorem dv_eq (x : State) :
+    b.dv x = -b.forceAt x*(b.U x + b.dI x)-b.ell*b.dI x := by
+  unfold dv U
+  rw [b.velocity]
+  ring
+
+theorem dU_eq (x : State) : -b.α*b.dS x-b.dv x = b.dU x := by
+  unfold dv dU U j
+  rw [b.feedback]
+  ring
+
+namespace Flow
+variable {b : Params} {y : ℝ → State} (w : b.Flow y)
+include w
+
+theorem Dz {t : ℝ} (ht : 0 < t) :
+    HasDerivAt (fun s => b.z (y s)) (b.dI (y t)) t := (w.di t ht).sub_const b.Ie
+
+theorem Dv {t : ℝ} (ht : 0 < t) :
+    HasDerivAt (fun s => b.dI (y s)) (b.dv (y t)) t :=
+  ((w.da t ht).const_mul b.α).sub ((w.di t ht).const_mul b.B)
+
+theorem DU {t : ℝ} (ht : 0 < t) :
+    HasDerivAt (fun s => b.U (y s)) (b.dU (y t)) t :=
+  ((((w.ds t ht).sub_const b.Se).const_mul (-b.α)).sub (w.Dv ht)).congr_deriv (b.dU_eq _)
+
+theorem Df {t : ℝ} (ht : 0 < t) :
+    HasDerivAt (fun s => b.forceAt (y s)) (b.df (y t)) t :=
+  ((w.da t ht).const_mul b.p).add ((w.di t ht).const_mul b.q)
+
+theorem from_velocity (h : 1 < b.R₀) (hv : ∀ x ∈ omega y, b.dI x = 0) :
+    Tendsto y atTop (𝓝 b.eqm) := by
+  apply w.converge
+  intro x hx
+  have hd : b.dv x = 0 := w.orbit.stationary (f := b.dI) (d := b.dv) hx
+    (fun _ _ => b.contI.continuousAt) b.contV'.continuousAt
+    ((eventually_gt_atTop 0).mono fun _ ht => w.Dv ht)
+    (fun u hu => ((hv u hu).trans (hv x hx).symm).le)
+  have hi := w.interior_limit h x hx
+  have hf := mul_pos b.hα (b.force_pos hi.2.1.le hi.2.2)
+  unfold dv at hd
+  rw [b.velocity,hv x hx,mul_zero,sub_zero] at hd
+  exact ⟨sub_eq_zero.mp ((mul_eq_zero.mp hd).resolve_left hf.ne'),hv x hx⟩
+
+theorem energy_test (h : 1 < b.R₀) (V D : State → ℝ)
+    (hc : ∀ x, inside x → ContinuousAt V x ∧ ContinuousAt D x)
+    (hd : ∀ t > 0, inside (y t) → HasDerivAt (fun s => V (y s)) (D (y t)) t)
+    (hs : ∀ x, inside x → D x ≤ 0 ∧ (D x = 0 → b.dI x = 0)) :
+    Tendsto y atTop (𝓝 b.eqm) := by
+  have hl := w.interior_limit h
+  have he := w.evt_inside h
+  have hzero := w.orbit.lyapunov (f := V) (d := D)
+    (fun x hx => (hc x (hl x hx)).1) (fun x hx => (hc x (hl x hx)).2)
+    (((eventually_gt_atTop 0).and he).mono fun t ht => hd t ht.1 ht.2)
+    (he.mono fun _ hx => (hs _ hx).1)
+  exact w.from_velocity h fun x hx => (hs x (hl x hx)).2 (hzero x hx)
+end Flow
+end SAIRS.Params
+end
+
+noncomputable section
+open Set Filter Topology LongTime Real
+namespace SAIRS.Params
+variable (b : Params)
+
+def Y (x : State) := b.U x-b.D/b.m*b.z x
+def B₅ := 2*b.m^2-b.d
+def V₅ (x : State) :=
+  (b.dI x)^2/b.forceAt x + (b.D/b.m)*b.z x^2 + (b.m/b.B₅)*b.Y x^2
+
+def loss₅ (x : State) :=
+  (1-b.m^2/b.B₅)*b.dI x^2 + b.m^2/b.B₅*(b.Y x+b.dI x)^2 +
+  (b.ell+b.df x/(2*b.forceAt x))*b.dI x^2/b.forceAt x
+
+theorem B₅_bound (h : b.D ≤ b.m*b.C) : b.m^2 ≤ b.B₅ := by
+  unfold B₅ d j
+  linarith only [h]
+
+theorem df_bound (ha : b.p*b.a ≤ b.P) {x : State} (hi : inside x) :
+    0 ≤ b.df x+b.B*b.forceAt x := by
+  have hf := b.force_pos hi.2.1.le hi.2.2
+  have hh := mul_nonneg (sub_nonneg.mpr ha) hi.2.1.le
+  have hh' := mul_nonneg b.hp (mul_pos hf hi.1).le
+  unfold df dA dI forceAt force
+  unfold P at hh
+  unfold forceAt force at hh'
+  linarith only [hh,hh']
+
+theorem sign₅ (ha : b.p*b.a ≤ b.P) (hm : b.D ≤ b.m*b.C) (x : State) (hi : inside x) :
+    -2*b.loss₅ x ≤ 0 ∧ (-2*b.loss₅ x = 0 → b.dI x = 0) := by
+  have hf := b.force_pos hi.2.1.le hi.2.2
+  have hb := b.B₅_bound hm
+  have hm' := sq_pos_of_pos b.m_pos
+  have hb' := hm'.trans_le hb
+  have hh : 0 < b.ell+b.df x/(2*b.forceAt x) := by
+    rw [add_comm,← neg_lt_iff_pos_add,lt_div_iff₀ (by positivity)]
+    linarith only [b.df_bound ha hi,mul_lt_mul_of_pos_right b.ellB hf,mul_pos b.B_pos hf]
+  have h1 := sub_nonneg.mpr ((div_le_one hb').mpr hb)
+  have h2 := div_pos hm' hb'
+  unfold loss₅
+  have h3 := add_nonneg (mul_nonneg h1 (sq_nonneg (b.dI x)))
+    (mul_nonneg h2.le (sq_nonneg (b.Y x + b.dI x)))
+  constructor
+  · exact mul_nonpos_of_nonpos_of_nonneg (by norm_num) (add_nonneg h3 (by positivity))
+  · intro he
+    by_contra hn
+    have ht := div_pos (mul_pos hh (sq_pos_of_ne_zero hn)) hf
+    exact (mul_neg_of_neg_of_pos (by norm_num : (-2 : ℝ) < 0)
+      (add_pos_of_nonneg_of_pos h3 ht)).ne he
+
+private theorem five_balance (m D B d Y z v f fp l : ℝ)
+    (hm : 0 < m) (hB : 0 < B) (hf : 0 < f) (hd : d = 2*m^2-B) :
+    (2*v*(-f*(Y+D/m*z+v)-l*v)*f-v^2*fp)/f^2 +
+    D/m*(2*z*v)+m/B*(2*Y*(-m*Y-d/m*v)) =
+    -2*((1-m^2/B)*v^2+m^2/B*(Y+v)^2+(l+fp/(2*f))*v^2/f) := by
+  rw [hd]
+  field_simp
+  ring
+
+theorem deriv₅ (hm : b.D ≤ b.m*b.C) {y : ℝ → State} (w : b.Flow y)
+    (t : ℝ) (ht : 0 < t) (hi : inside (y t)) :
+    HasDerivAt (fun s => b.V₅ (y s)) (-2*b.loss₅ (y t)) t := by
+  have hf := b.force_pos hi.2.1.le hi.2.2
+  have hd : HasDerivAt (fun s => b.Y (y s))
+      (-b.m*b.Y (y t)-b.d/b.m*b.dI (y t)) t := by
+    refine ((w.DU ht).sub ((w.Dz ht).const_mul (b.D/b.m))).congr_deriv ?_
+    unfold Y dU d
+    have hp := b.m_pos
+    field_simp
+    ring
+  refine (((((w.Dv ht).pow 2).div (w.Df ht) hf.ne').add
+    (((w.Dz ht).pow 2).const_mul (b.D/b.m))).add
+    ((hd.pow 2).const_mul (b.m/b.B₅))).congr_deriv ?_
+  have hv : b.dv (y t) =
+      -b.forceAt (y t)*(b.Y (y t)+b.D/b.m*b.z (y t)+b.dI (y t))-b.ell*b.dI (y t) := by
+    rw [b.dv_eq]
+    unfold Y
+    ring
+  simp only [hv,Nat.cast_ofNat, Nat.reduceSub,pow_one,Pi.pow_apply]
+  apply five_balance _ _ _ _ _ _ _ _ _ _ b.m_pos
+    ((sq_pos_of_pos b.m_pos).trans_le (b.B₅_bound hm)) hf
+  unfold B₅
+  ring
+
+theorem section_five (hr : 1 < b.R₀) (ha : b.p*b.a ≤ b.P) (hm : b.D ≤ b.m*b.C) :
+    b.GAS := by
+  refine ⟨b.stability hr,fun y w => w.energy_test hr b.V₅ (fun x => -2*b.loss₅ x)
+    ?_ (b.deriv₅ hm w) (b.sign₅ ha hm)⟩
+  intro x h
+  have hf := b.force_pos h.2.1.le h.2.2
+  have hb := (sq_pos_of_pos b.m_pos).trans_le (b.B₅_bound hm)
+  have hm' := b.m_pos
+  unfold V₅ loss₅ Y
+  constructor <;> fun_prop (disch := positivity)
+end SAIRS.Params
+end
+
+#print axioms SAIRS.Params.section_five
+
+noncomputable section
+open Set Filter Topology LongTime Real
+namespace SAIRS.Params
+variable (b : Params)
+
+def Storage (h : ℝ) := ∃ Q L : State → ℝ, Continuous Q ∧ Continuous L ∧
+  (∀ x, 0 ≤ L x ∧ (L x = 0 → b.dI x = 0)) ∧
+  ∀ y, b.Flow y → ∀ t > 0, HasDerivAt (fun s => Q (y s))
+    (2*((b.U (y t)+b.dI (y t))*(b.dI (y t)+h*b.z (y t))-L (y t))) t
+
+def residue (x : State) := b.U x-b.j*b.z x
+
+theorem Dres {y : ℝ → State} (w : b.Flow y) {t : ℝ} (ht : 0 < t) :
+    HasDerivAt (fun s => b.residue (y s)) (-b.m*b.residue (y t) + b.d*b.z (y t)) t := by
+  refine ((w.DU ht).sub ((w.Dz ht).const_mul b.j)).congr_deriv ?_
+  unfold residue dU d
+  ring
+
+theorem storage_zero (h : ℝ) (hh : 0 < h) (hd : b.d = 0) : b.Storage h := by
+  have hm := b.m_pos
+  have hj : 0 < b.j := by
+    unfold d at hd
+    apply pos_of_mul_pos_right _ hm.le
+    linarith only [hd,b.D_pos]
+  let c := (h+b.m)/(2*b.j*h)
+  let k := b.j*h*c^2/b.m
+  let Q := fun x => (b.j+h)*b.z x^2+2*b.z x*b.residue x+k*b.residue x^2
+  let L := fun x => b.dI x^2+b.j*h*(b.z x+c*b.residue x)^2
+  refine ⟨Q,L,by unfold Q residue; fun_prop,by unfold L residue; fun_prop,?_,?_⟩
+  · intro x
+    unfold L
+    refine ⟨by positivity,fun he => ?_⟩
+    by_contra hn
+    exact (add_pos_of_pos_of_nonneg (sq_pos_of_ne_zero hn)
+      (mul_nonneg (mul_pos hj hh).le (sq_nonneg _))).ne' he
+  · intro y w t ht
+    have hr := b.Dres w ht
+    rw [hd,zero_mul,add_zero] at hr
+    refine (((((w.Dz ht).pow 2).const_mul (b.j+h)).add
+      (((w.Dz ht).const_mul 2).mul hr)).add ((hr.pow 2).const_mul k)).congr_deriv ?_
+    have he : b.U (y t) = b.residue (y t)+b.j*b.z (y t) := by unfold residue; ring
+    simp only [L,he]
+    have h1 : k*b.m = b.j*h*c^2 := div_mul_cancel₀ _ hm.ne'
+    have h2 : c*(2*b.j*h) = h+b.m := div_mul_cancel₀ _ (by positivity)
+    linear_combination (-2*b.residue (y t)^2)*h1 +
+      (2*b.residue (y t)*b.z (y t))*h2
+
+private theorem storage_identity (C D m h z v u x q a : ℝ)
+    (e₁ : u+v = a+C*q+D*x) (e₂ : v+h*z = a+(m+h)*q+m*h*x) :
+    (C+(m+h))*(2*q*a)+2*(D+m*h)*q*q+2*(D+m*h)*x*a+
+      (C*(m*h)+(m+h)*D)*(2*x*q) =
+    2*((u+v)*(v+h*z)-(a^2+(C*(m+h)-D-m*h)*q^2+D*(m*h)*x^2)) := by
+  rw [e₁,e₂]
+  ring
+
+theorem storage_regular (h : ℝ) (hh : 0 < h) (hd : b.d ≠ 0)
+    (hb : 0 < b.C*(b.m+h)-b.D-b.m*h) : b.Storage h := by
+  let f := fun x => b.residue x/b.d
+  let q := fun x => b.z x-b.m*f x
+  let a := fun x => b.dI x-b.m*q x
+  let Q := fun x => (b.C+(b.m+h))*q x^2 + 2*(b.D+b.m*h)*f x*q x +
+    (b.C*(b.m*h)+(b.m+h)*b.D)*f x^2
+  let L := fun x => a x^2+(b.C*(b.m+h)-b.D-b.m*h)*q x^2 + b.D*(b.m*h)*f x^2
+  have hm := b.m_pos
+  have hD := b.D_pos
+  refine ⟨Q,L,by unfold Q q f residue; fun_prop,by unfold L a q f residue; fun_prop,?_,?_⟩
+  · intro x
+    unfold L
+    refine ⟨by positivity,fun he => ?_⟩
+    have h₁ : a x = 0 := by
+      by_contra hn
+      linarith only [he,sq_pos_of_ne_zero hn,mul_nonneg hb.le (sq_nonneg (q x)),
+        mul_nonneg (mul_pos hD (mul_pos hm hh)).le (sq_nonneg (f x))]
+    have h₂ : q x = 0 := by
+      by_contra hn
+      linarith only [he,sq_nonneg (a x),mul_pos hb (sq_pos_of_ne_zero hn),
+        mul_nonneg (mul_pos hD (mul_pos hm hh)).le (sq_nonneg (f x))]
+    unfold a at h₁
+    simpa only [h₂,mul_zero,sub_zero] using h₁
+  · intro y w t ht
+    have hf : HasDerivAt (fun s => f (y s)) (q (y t)) t := by
+      refine ((b.Dres w ht).div_const b.d).congr_deriv ?_
+      unfold q f
+      field_simp
+      ring
+    have hq : HasDerivAt (fun s => q (y s)) (a (y t)) t :=
+      (w.Dz ht).sub (hf.const_mul b.m)
+    refine ((((hq.pow 2).const_mul (b.C+(b.m+h))).add
+      ((hf.const_mul (2*(b.D+b.m*h))).mul hq)).add
+      ((hf.pow 2).const_mul (b.C*(b.m*h)+(b.m+h)*b.D))).congr_deriv ?_
+    have he₁ : b.U (y t)+b.dI (y t) = a (y t)+b.C*q (y t)+b.D*f (y t) := by
+      have he : f (y t)*b.d = b.residue (y t) := div_mul_cancel₀ _ hd
+      unfold d residue j at he
+      unfold a q
+      linear_combination -he
+    have he₂ : b.dI (y t)+h*b.z (y t) = a (y t)+(b.m+h)*q (y t)+b.m*h*f (y t) := by
+      unfold a q
+      ring
+    simp only [Nat.cast_ofNat,Nat.reduceSub,pow_one,L]
+    convert storage_identity _ _ _ _ _ _ _ _ _ _ he₁ he₂ using 1
+    ring
+
+theorem storage (h : ℝ) (hh : b.B < h) (ha : h ≤ b.a) : b.Storage h := by
+  have h0 := b.B_pos.trans hh
+  rcases eq_or_ne b.d 0 with hd|hd
+  · exact b.storage_zero h h0 hd
+  apply b.storage_regular h h0 hd
+  have hg : b.g < b.m := by unfold m; linarith [b.hμ,b.hν]
+  have hα : b.α < b.a := by unfold a; linarith [b.hda,b.hμ]
+  unfold C D
+  linarith only [sq_pos_of_pos b.B_pos,
+    mul_nonneg (sub_nonneg.mpr hg.le) (sub_nonneg.mpr (show h-b.B ≤ b.a by linarith [b.B_pos])),
+    mul_nonneg b.hg (sub_nonneg.mpr hα.le),mul_nonneg b.hg b.m_pos.le,
+    mul_nonneg (sub_nonneg.mpr hh.le) (add_pos b.a_pos b.B_pos).le]
+end SAIRS.Params
+end
+
+noncomputable section
+open Set Filter Topology LongTime Real
+namespace SAIRS.Params
+variable (b : Params)
+def eta := b.q*(b.p*b.a-b.P)/b.P
+def ent (c u : ℝ) := u-c*log u
+def E₄ (x : State) := ent b.infectious (b.forceAt x)+b.eta*ent b.Ie x.2.2
+def diss₄ (x : State) := b.eta*b.p*b.Ae*b.dI x^2/(b.B*x.2.2*b.forceAt x)
+
+theorem df₄ (x : State) :
+    b.df x = b.p*(x.1-b.Se)*b.forceAt x-b.eta*b.dI x := by
+  have hp := b.P_pos
+  unfold df dA dI forceAt force Se eta
+  field_simp
+  unfold P
+  ring
+
+theorem force_diff (x : State) {h : ℝ} (hh : b.p*h = b.P) :
+    b.α*(b.forceAt x-b.infectious) = b.p*(b.dI x+h*b.z x) := by
+  have hs : b.α*b.Ae-b.B*b.Ie = 0 := b.eqm_stat.2.2
+  change b.α*(b.p*x.2.1+b.q*x.2.2-(b.p*b.Ae+b.q*b.Ie)) =
+    b.p*(b.α*x.2.1-b.B*x.2.2+h*(x.2.2-b.Ie))
+  unfold P at hh
+  linear_combination -b.p*hs - (x.2.2-b.Ie)*hh
+
+theorem force_cross (x : State) :
+    b.B*(b.Ie*b.forceAt x-b.infectious*x.2.2) = b.p*b.Ae*b.dI x := by
+  have hs : b.α*b.Ae-b.B*b.Ie = 0 := b.eqm_stat.2.2
+  change b.B*(b.Ie*(b.p*x.2.1+b.q*x.2.2)-(b.p*b.Ae+b.q*b.Ie)*x.2.2) =
+    b.p*b.Ae*(b.α*x.2.1-b.B*x.2.2)
+  linear_combination -b.p*x.2.1*hs
+
+private theorem ent_deriv {f : ℝ → ℝ} {t d : ℝ} (c : ℝ)
+    (hd : HasDerivAt f d t) (hf : 0 < f t) :
+    HasDerivAt (fun s => ent c (f s)) ((1-c/f t)*d) t := by
+  refine (hd.sub ((hd.log hf.ne').const_mul c)).congr_deriv ?_
+  ring
+
+private theorem ent_balance {p s f g i a e v B u : ℝ} (hf : 0 < f) (hi : 0 < i)
+    (hb : 0 < B) (hh : B*(a*f-g*i) = p*u*v) :
+    (1-g/f)*(p*s*f-e*v)+e*((1-a/i)*v) = p*s*(f-g)-e*p*u*v^2/(B*i*f) := by
+  field_simp
+  linear_combination -e*v*hh
+
+theorem energy₄ {y : ℝ → State} (w : b.Flow y) {t : ℝ} (ht : 0 < t) (hi : inside (y t)) :
+    HasDerivAt (fun s => b.E₄ (y s))
+      (b.p*((y t).1-b.Se)*(b.forceAt (y t)-b.infectious)-b.diss₄ (y t)) t := by
+  have hf := b.force_pos hi.2.1.le hi.2.2
+  refine ((ent_deriv b.infectious (w.Df ht) hf).add
+    ((ent_deriv b.Ie (w.di t ht) hi.2.2).const_mul b.eta)).congr_deriv ?_
+  rw [b.df₄]
+  exact ent_balance hf hi.2.2 b.B_pos (b.force_cross _)
+
+private theorem final_balance (α p s f U v q l d : ℝ)
+    (hf : α*f=p*q) (hs : U+v = -α*s) :
+    2*α^2*(p*s*f-d)+p^2*(2*((U+v)*q-l)) = -2*(α^2*d+p^2*l) := by
+  rw [hs]
+  linear_combination 2*α*p*s*hf
+
+theorem section_four (hr : 1 < b.R₀) (ha : b.P ≤ b.p*b.a) : b.GAS := by
+  have hp : 0 < b.p := pos_of_mul_pos_left (b.P_pos.trans_le ha) b.a_pos.le
+  let h := b.P/b.p
+  have hh : b.p*h = b.P := mul_div_cancel₀ _ hp.ne'
+  have hh' : b.B < h := by
+    apply (lt_div_iff₀ hp).mpr
+    exact lt_add_of_pos_right _ (mul_pos b.hα b.hq)
+  have hha : h ≤ b.a := (div_le_iff₀ hp).mpr (by rwa [mul_comm b.a])
+  obtain ⟨Q,L,hQ,hL,hs,hd⟩ := b.storage h hh' hha
+  let V := fun x => 2*b.α^2*b.E₄ x+b.p^2*Q x
+  let D := fun x => -2*(b.α^2*b.diss₄ x+b.p^2*L x)
+  refine ⟨b.stability hr,fun y w => w.energy_test hr V D ?_ ?_ ?_⟩
+  · intro x hi
+    have hf := b.force_pos hi.2.1.le hi.2.2
+    have hi' := hi.2.2
+    have hb := b.B_pos
+    unfold V D E₄ ent diss₄
+    constructor <;> fun_prop (disch := positivity)
+  · intro t ht hi
+    refine (((b.energy₄ w ht hi).const_mul (2*b.α^2)).add
+      ((hd y w t ht).const_mul (b.p^2))).congr_deriv ?_
+    apply final_balance _ _ _ _ _ _ _ _ _ (b.force_diff _ hh)
+    unfold U
+    ring
+  · intro x hi
+    have he : 0 ≤ b.eta :=
+      div_nonneg (mul_nonneg b.hq.le (sub_nonneg.mpr ha)) b.P_pos.le
+    have hf := b.force_pos hi.2.1.le hi.2.2
+    have hi' := hi.2.2
+    have hb := b.B_pos
+    have hae := b.Ae_pos hr
+    have hl := (hs x).1
+    have hdn : 0 ≤ b.diss₄ x := by unfold diss₄; positivity
+    refine ⟨mul_nonpos_of_nonpos_of_nonneg (by norm_num) (by positivity),?_⟩
+    intro h0
+    apply (hs x).2
+    by_contra hn
+    exact (mul_neg_of_neg_of_pos (by norm_num : (-2 : ℝ) < 0)
+      (add_pos_of_nonneg_of_pos (mul_nonneg (sq_nonneg b.α) hdn)
+        (mul_pos (sq_pos_of_pos hp) (hl.lt_of_ne (Ne.symm hn))))).ne h0
+
+end SAIRS.Params
+end
+
+#print axioms SAIRS.Params.section_four
+
+noncomputable section
+open Set Filter Topology LongTime Real
+namespace SAIRS.Params
+variable (b : Params)
+def M := max b.a b.B
+def n := min b.a b.B
+def k := b.B+b.α
+def ι := b.p/b.P
+def H (r : ℝ) := 1+b.ι*r
+def T (r : ℝ) := r*(r+b.ell)/b.H r
+def s₆ := 1-b.M*b.ι
+def j₆ := b.g*(b.k*b.ι-1)
+def rho := b.s₆/(b.M*b.ell)
+def B₆ := 1-b.D*b.rho
+def weight (X : ℝ) := 1+b.rho*X
+
+theorem M_pos : 0 < b.M := lt_max_of_lt_left b.a_pos
+theorem n_pos : 0 < b.n := lt_min b.a_pos b.B_pos
+theorem nM : b.n ≤ b.M := min_le_max
+theorem Mn : b.M*b.n = b.a*b.B := by
+  unfold M n
+  rcases le_total b.a b.B with h|h
+  · rw [max_eq_right h,min_eq_left h,mul_comm]
+  · rw [max_eq_left h,min_eq_right h]
+theorem Mplus : b.M+b.n = b.a+b.B := by
+  unfold M n
+  rcases le_total b.a b.B with h|h
+  · rw [max_eq_right h,min_eq_left h,add_comm]
+  · rw [max_eq_left h,min_eq_right h]
+theorem k_pos : 0 < b.k := add_pos b.B_pos b.hα
+theorem k_upper : b.k < b.M+b.n := by
+  rw [b.Mplus]
+  unfold k a
+  linarith [b.hμ,b.hda]
+theorem D_id : b.D = b.M*b.n+b.g*b.k := by rw [b.Mn]; unfold D k; ring
+theorem ell_id : b.ell = b.M+b.n*b.s₆ := by
+  unfold ell Se s₆ ι
+  rw [mul_sub,mul_one,← add_sub_assoc, b.Mplus]
+  rw [← mul_assoc,mul_comm b.n b.M,b.Mn]
+  ring
+theorem C_id : b.C = b.M+b.n+b.g := by rw [b.Mplus]; rfl
+
+theorem high_M (h : b.p*b.a < b.P) : b.p*b.M < b.P := by
+  unfold M
+  rcases le_total b.a b.B with h'|h'
+  · rw [max_eq_right h',mul_comm b.p]
+    exact lt_add_of_pos_right _ (mul_pos b.hα b.hq)
+  · rwa [max_eq_left h']
+
+theorem g_small (h : b.m*b.C < b.D) : b.g^2 < b.M*b.n := by
+  have hg : b.g < b.m := by unfold m; linarith [b.hμ,b.hν]
+  have h1 := (mul_lt_mul_of_pos_right hg b.C_pos).trans h
+  rw [b.C_id,b.D_id] at h1
+  linarith only [h1,mul_le_mul_of_nonneg_left b.k_upper.le b.hg]
+
+theorem gM (h : b.m*b.C < b.D) : b.g < b.M := by
+  by_contra! hh
+  linarith only [b.g_small h,mul_le_mul_of_nonneg_left b.nM b.M_pos.le,
+    mul_self_le_mul_self b.M_pos.le hh]
+
+structure Last : Prop where
+  high : b.p*b.a < b.P
+  small : b.m*b.C < b.D
+  reverse : b.q < b.p
+
+namespace Last
+theorem s_id (b : Params) : 1-b.ι*b.ell = b.s₆*(1-b.ι*b.n) := by
+  rw [b.ell_id]; unfold s₆; ring
+
+variable {b : Params} (h : b.Last)
+include h
+theorem ιpos : 0 < b.ι := div_pos (b.hq.trans h.reverse) b.P_pos
+theorem s_pos : 0 < b.s₆ := by
+  unfold s₆ ι
+  rw [sub_pos,← mul_div_assoc,div_lt_one b.P_pos,mul_comm]
+  exact b.high_M h.high
+theorem kι : 1 < b.k*b.ι := by
+  unfold ι
+  rw [← mul_div_assoc,one_lt_div b.P_pos]
+  unfold k P
+  linarith only [mul_lt_mul_of_pos_left h.reverse b.hα]
+theorem s_half : b.s₆ < 1/2 := by
+  unfold s₆
+  linarith only [h.kι,mul_lt_mul_of_pos_right b.k_upper h.ιpos,
+    mul_le_mul_of_nonneg_right b.nM h.ιpos.le]
+theorem ell_bound : b.M < b.ell ∧ b.ell ≤ 3*b.M/2 := by
+  rw [b.ell_id]
+  exact ⟨lt_add_of_pos_right _ (mul_pos b.n_pos h.s_pos),
+    by linarith only [mul_lt_mul_of_pos_left h.s_half b.n_pos,b.nM]⟩
+theorem rho_pos : 0 < b.rho := div_pos h.s_pos (mul_pos b.M_pos b.ell_pos)
+theorem rho_small : b.rho*b.ell ≤ b.ι := by
+  unfold rho
+  rw [div_mul_eq_mul_div,div_le_iff₀ (mul_pos b.M_pos b.ell_pos)]
+  have hh : b.s₆ ≤ b.ι*b.M := by have h1 := h.s_half; unfold s₆ at *; linarith
+  linarith only [mul_le_mul_of_nonneg_right hh b.ell_pos.le]
+theorem H_pos {r : ℝ} (hr : -b.n < r) : 0 < b.H r := by
+  unfold H
+  have h1 := h.s_pos
+  unfold s₆ at h1
+  linarith only [h1,mul_le_mul_of_nonneg_left b.nM h.ιpos.le,mul_lt_mul_of_pos_left hr h.ιpos]
+theorem weight_min {X : ℝ} (hx : -b.M*b.n < X) : 0 < b.weight X ∧
+    1 / b.weight X ≤ 3/2 := by
+  have hh : b.rho*(b.M*b.ell) = b.s₆ := div_mul_cancel₀ _ (mul_pos b.M_pos b.ell_pos).ne'
+  have h2 : b.M < b.weight X*b.ell := by
+    unfold weight
+    linarith only [mul_lt_mul_of_pos_left hx (mul_pos h.rho_pos b.ell_pos),
+      congrArg (fun v => v*b.n) hh,b.ell_id]
+  have hw := pos_of_mul_pos_left (b.M_pos.trans h2) b.ell_pos.le
+  refine ⟨hw,(div_le_iff₀ hw).mpr ?_⟩
+  apply le_of_mul_le_mul_right _ b.ell_pos
+  linarith only [h2,h.ell_bound.2]
+theorem j_pos : 0 ≤ b.j₆ := mul_nonneg b.hg (sub_nonneg.mpr h.kι.le)
+theorem Bpos_bound :
+    0 < b.B₆ ∧ b.M^2*b.j₆ ≤ b.g*b.n*b.ell*b.B₆ := by
+  have hm := b.M_pos
+  have hn := b.n_pos
+  have he := b.ell_pos
+  have hk := b.k_pos
+  have h1 : 0 < b.M^2-b.g*b.n := by
+    have hg := b.gM h.small
+    linarith only [mul_lt_mul_of_pos_right hg hn,mul_le_mul_of_nonneg_left b.nM hm.le]
+  have h2 : b.M^3*(b.k*b.ι-1) < b.n*(b.M^2-b.g*b.k*b.s₆) := by
+    have h3 : b.k*b.s₆ = b.k - b.M*(b.k*b.ι) := by unfold s₆; ring
+    linarith only [mul_lt_mul_of_pos_right b.k_upper (sq_pos_of_pos hm),
+      mul_pos (mul_pos hk h.s_pos) h1, congrArg (fun x => b.M^2*x) h3]
+  have hj : 0 < b.M^2-b.g*b.k*b.s₆ :=
+    pos_of_mul_pos_right ((mul_pos (pow_pos hm 3) (sub_pos.mpr h.kι)).trans h2) hn.le
+  have hid : b.B₆*(b.M*b.ell) = b.M^2-b.g*b.k*b.s₆ := by
+    unfold B₆ rho
+    rw [sub_mul,one_mul,mul_assoc,div_mul_cancel₀ _ (mul_pos hm he).ne',b.D_id,b.ell_id]
+    ring
+  refine ⟨pos_of_mul_pos_left (hid.symm ▸ hj : 0 < b.B₆*(b.M*b.ell)) (mul_pos hm he).le,?_⟩
+  apply le_of_mul_le_mul_right _ hm
+  unfold j₆
+  linarith only [mul_le_mul_of_nonneg_left h2.le b.hg,
+    congrArg (fun x => b.g*b.n*x) hid]
+end Last
+end SAIRS.Params
+end
+
+noncomputable section
+open Set Filter Topology LongTime Real
+namespace SAIRS.Params
+variable (b : Params)
+
+def R₆ (X r : ℝ) := b.ell+(1-b.ι*b.ell)*r/(2*b.H r)+b.ι*X/2
+def form₆ (X r : ℝ) := b.B₆*b.H r*X^2-b.j₆*(1+b.weight X)*r*X+
+  b.j₆*b.weight X*r^2/b.H r*b.R₆ X r
+
+def f₆ (X : ℝ) := X*(1-X/b.L)/b.weight X
+def fp₆ (X : ℝ) := (1-2*X/b.L-b.rho*X^2/b.L)/b.weight X^2
+def gap₆ (X r : ℝ) := b.ell*r+b.fp₆ (b.T r)*(X-b.T r)-b.f₆ X
+
+namespace Last
+variable {b : Params} (h : b.Last)
+include h
+
+theorem RT {r : ℝ} (hr : -b.n < r) : -b.M*b.n < b.T r := by
+  unfold T
+  rw [lt_div_iff₀ (h.H_pos hr),b.ell_id]
+  unfold H s₆
+  linarith only [mul_pos (show 0 < r+b.M by linarith only [hr,b.nM])
+    (show 0 < r+b.n by linarith only [hr])]
+
+theorem Rlower {r X : ℝ} (hr : -b.n < r) :
+    b.ell/2+b.ι*(X+b.M*b.n)/2 ≤ b.R₆ X r := by
+  have hH := h.H_pos hr
+  have h1 : -b.s₆*b.n/2 ≤ (1-b.ι*b.ell)*r/(2*b.H r) := by
+    rw [le_div_iff₀ (by positivity),s_id b]
+    unfold H
+    linarith only [mul_lt_mul_of_pos_left hr h.s_pos]
+  have hn := b.nM.trans h.ell_bound.1.le
+  unfold R₆
+  unfold s₆ at h1
+  linarith only [h1,hn]
+
+theorem form_sign (hg : 11*b.g*b.n ≤ 4*b.M^2)
+    {r X : ℝ} (hr : -b.n < r) (hx : -b.M*b.n < X) : 0 ≤ b.form₆ X r := by
+  have hB := h.Bpos_bound.1
+  have hH := h.H_pos hr
+  have hj := h.j_pos
+  obtain ⟨hw,hw'⟩ := h.weight_min hx
+  have hy : 0 ≤ X+b.M*b.n := by linarith only [hx]
+  have hjb : 11*b.j₆ ≤ 4*b.ell*b.B₆ := by
+    apply le_of_mul_le_mul_right _ (sq_pos_of_pos b.M_pos)
+    linarith only [h.Bpos_bound.2,mul_le_mul_of_nonneg_right hg (mul_pos b.ell_pos hB).le]
+  have hs : b.j₆*b.rho ≤ 2*b.B₆*b.ι := by
+    linarith only [mul_le_mul_of_nonneg_right hjb h.rho_pos.le,
+      mul_le_mul_of_nonneg_right h.rho_small hB.le,mul_pos hB h.ιpos]
+  have hu : b.j₆*(9/2+b.rho*(X+b.M*b.n)) ≤ 4*b.B₆*b.R₆ X r := by
+    linarith only [mul_le_mul_of_nonneg_right hs hy, mul_le_mul_of_nonneg_left
+      (h.Rlower (X := X) hr) hB.le,hjb,hj]
+  have hsq : (1+b.weight X)^2 ≤ b.weight X*(9/2+b.rho*(X+b.M*b.n)) := by
+    have hw1 : b.weight X ≤ 1+b.rho*(X+b.M*b.n) := by
+      unfold weight
+      linarith only [mul_pos h.rho_pos (mul_pos b.M_pos b.n_pos)]
+    linarith only [(div_le_iff₀ hw).mp hw',mul_le_mul_of_nonneg_right hw1 hw.le]
+  have hd : 0 ≤ 4*b.B₆*b.weight X*b.R₆ X r-b.j₆*(1+b.weight X)^2 := by
+    linarith only [mul_le_mul_of_nonneg_left hsq hj,mul_le_mul_of_nonneg_left hu hw.le]
+  have id : 4*b.B₆*b.H r*b.form₆ X r =
+      (2*b.B₆*b.H r*X-b.j₆*(1+b.weight X)*r)^2 +
+      b.j₆*r^2*(4*b.B₆*b.weight X*b.R₆ X r-b.j₆*(1+b.weight X)^2) := by
+    unfold form₆
+    field_simp
+    ring
+  apply nonneg_of_mul_nonneg_right _ (show 0 < 4*b.B₆*b.H r by positivity)
+  rw [id]
+  exact add_nonneg (sq_nonneg _) (mul_nonneg (mul_nonneg hj (sq_nonneg _)) hd)
+
+omit h in
+private theorem tangent (L u X T : ℝ)
+    (hl : 0 < L) (hx : 0 < 1+u*X) (ht : 0 < 1+u*T) :
+    T*(1-T/L)/(1+u*T)+(1-2*T/L-u*T^2/L)/(1+u*T)^2*(X-T)-
+      X*(1-X/L)/(1+u*X) = (1/L+u)*(X-T)^2/((1+u*T)^2*(1+u*X)) := by
+  generalize ex : 1+u*X = a at *
+  generalize et : 1+u*T = b at *
+  field_simp
+  rw [← ex,← et]
+  ring
+
+theorem gap_sign (hl : 0 < b.L) {r X : ℝ}
+    (hr : -b.n < r) (hx : -b.M*b.n < X) :
+    0 ≤ b.gap₆ X r ∧ (b.gap₆ X r = 0 → r = 0) := by
+  have ht := (h.weight_min (h.RT hr)).1
+  have hw := (h.weight_min hx).1
+  have hH := h.H_pos hr
+  have hm := b.M_pos
+  have he := b.ell_pos
+  have hu := h.rho_pos
+  have hlr : 0 < r+b.ell := by linarith only [hr,b.nM,h.ell_bound.1]
+  have hk : 0 < b.rho*b.ell*(r+b.ell)-(1-b.ι*b.ell) := by
+    rw [s_id b]
+    have hm' : b.rho*b.ell = b.s₆/b.M := by unfold rho; field_simp
+    rw [hm',b.ell_id]
+    field_simp
+    have hh := mul_pos h.s_pos (show 0 < r+b.n by linarith)
+    have he' : b.M*b.ι=1-b.s₆ := by unfold s₆; ring
+    linarith only [hh,congrArg (fun u => b.n*b.s₆*u) he']
+  let K := b.H r*(b.rho*b.ell*(r+b.ell)-(1-b.ι*b.ell))+(r+b.ell)^2/b.L
+  have hp : 0 < K := by unfold K; positivity
+  have hid : b.weight (b.T r)*b.H r^2*(b.ell*r-b.f₆ (b.T r)) = r^2*K := by
+    unfold f₆ K
+    have hh := show b.weight (b.T r) * (b.T r*(1-b.T r/b.L)/b.weight (b.T r)) =
+        b.T r*(1-b.T r/b.L) from mul_div_cancel₀ _ ht.ne'
+    rw [mul_comm (b.weight _),mul_assoc,mul_sub,hh]
+    unfold weight T H
+    unfold H at hH
+    field_simp
+    ring
+  have hc : b.f₆ (b.T r)+b.fp₆ (b.T r)*(X-b.T r)-b.f₆ X ≥ 0 := by
+    have heq : b.f₆ (b.T r)+b.fp₆ (b.T r)*(X-b.T r)-b.f₆ X =
+        (1/b.L+b.rho)*(X-b.T r)^2/((b.weight (b.T r))^2*b.weight X) :=
+      tangent _ _ _ _ hl hw ht
+    rw [heq]
+    positivity
+  have hne : 0 ≤ b.ell*r-b.f₆ (b.T r) :=
+    nonneg_of_mul_nonneg_right (hid.symm ▸ mul_nonneg (sq_nonneg _) hp.le)
+      (mul_pos ht (sq_pos_of_pos hH))
+  unfold gap₆
+  refine ⟨by linarith only [hc,hne],?_⟩
+  intro heq
+  by_contra hn
+  have hh := pos_of_mul_pos_right ((mul_pos (sq_pos_of_ne_zero hn) hp).trans_eq hid.symm)
+    (mul_pos ht (sq_pos_of_pos hH)).le
+  linarith only [hh,hc,heq]
+end Last
+end SAIRS.Params
+end
+
+noncomputable section
+open Set Filter Topology LongTime Real
+namespace SAIRS.Params
+variable (b : Params)
+
+def kernel₆ (r : ℝ) := b.fp₆ (b.T r)/b.H r
+def G₆ (r : ℝ) := ∫ a in (0 : ℝ)..r, b.kernel₆ a
+def potential (X : ℝ) := ∫ a in (0 : ℝ)..X, a/b.weight a
+def kinetic (r : ℝ) := b.D*(r+b.ell)+b.j₆*r^2/(2*b.H r)
+def kinP (r : ℝ) := b.D+b.j₆*(2*r*b.H r-b.ι*r^2)/(2*b.H r^2)
+def e₆ (X I r : ℝ) :=
+  b.potential X + b.κ*I*b.kinetic r - b.m*b.L*(b.ell*log I+b.G₆ r)
+def de₆ (X I r : ℝ) :=
+  -b.m*b.L*b.gap₆ X r - b.κ*I/b.weight X*b.form₆ X r
+
+theorem r_id {x : State} (hi : 0 < x.2.2) :
+    b.dI x = b.ratio x*x.2.2 := by
+  unfold dI ratio growth
+  rw [sub_mul,div_mul_cancel₀ _ hi.ne']
+
+theorem f_id {x : State} (hi : 0 < x.2.2) :
+    b.α*b.forceAt x = b.P*x.2.2*b.H (b.ratio x) := by
+  unfold H ι
+  have hp := b.P_pos
+  have hr := b.r_id hi
+  unfold dI at hr
+  field_simp
+  unfold P forceAt force
+  linear_combination b.p*hr
+
+theorem dr_id {x : State} (hi : 0 < x.2.2) :
+    b.dr x = b.H (b.ratio x)*b.X x.1-b.ratio x*(b.ratio x+b.ell) := by
+  have hf := b.f_id hi
+  have hr := b.r_id hi
+  have hh : b.ell+b.a*b.B*b.ι = b.a+b.B := by unfold ell ι Se; ring
+  have h₁ : b.α*x.2.1 = (b.ratio x+b.B)*x.2.2 := by
+    unfold dI at hr
+    linarith only [hr]
+  unfold dr dA
+  rw [mul_sub,← mul_assoc,hf,show b.α*(b.a*x.2.1)=b.a*(b.α*x.2.1) by ring,h₁,hr]
+  rw [div_eq_iff (pow_ne_zero _ hi.ne')]
+  unfold X H
+  linear_combination b.ratio x*x.2.2^2*hh
+
+theorem dx_id {x : State} (hi : 0 < x.2.2) :
+    b.P*b.dS x = b.m*(b.L-b.X x.1) -
+      b.κ*x.2.2*(b.H (b.ratio x)*(b.X x.1+b.D)-b.j₆*b.ratio x) := by
+  have hf := b.f_id hi
+  have hr := b.r_id hi
+  unfold dI at hr
+  have he : b.H (b.ratio x)*(b.X x.1+b.D)-b.j₆*b.ratio x =
+      b.H (b.ratio x)*b.P*x.1+b.g*(b.ratio x+b.B+b.α) := by
+    unfold X D j₆ H k
+    ring
+  have h0 : b.L-b.X x.1 = b.P*(b.S₀-x.1) := by unfold L X S₀; ring
+  rw [b.dS_reduce,he,h0]
+  unfold κ
+  have ha := b.hα
+  field_simp
+  linear_combination -b.P*x.1*hf - b.P*b.g*hr
+
+theorem Xlower {x : State} (hi : inside x) : -b.M*b.n < b.X x.1 := by
+  rw [neg_mul,b.Mn]
+  unfold X
+  linarith only [mul_pos b.P_pos hi.1]
+
+namespace Last
+variable {b : Params} (h : b.Last)
+include h
+
+theorem G_deriv₆ {r : ℝ} (hr : -b.n < r) :
+    HasDerivAt b.G₆ (b.kernel₆ r) r := by
+  have hc : ContinuousOn b.kernel₆ (Ioi (-b.n)) := by
+    intro v hv
+    have hh := h.H_pos hv
+    have ht := (h.weight_min (h.RT hv)).1
+    have ct : ContinuousAt b.T v := by
+      unfold T
+      exact ContinuousAt.div (by fun_prop) (by unfold H; fun_prop) hh.ne'
+    have cw : ContinuousAt (fun u => b.weight (b.T u)) v := by unfold weight; fun_prop
+    have ch : ContinuousAt b.H v := by unfold H; fun_prop
+    apply ContinuousAt.continuousWithinAt
+    unfold kernel₆ fp₆
+    fun_prop (disch := positivity)
+  have sub : uIcc 0 r ⊆ Ioi (-b.n) := fun _ hv =>
+    lt_of_lt_of_le (lt_min (by linarith only [b.n_pos]) hr) hv.1
+  exact intervalIntegral.integral_hasDerivAt_right (hc.mono sub).intervalIntegrable
+    (ContinuousOn.stronglyMeasurableAtFilter isOpen_Ioi hc r hr)
+    (hc.continuousAt (Ioi_mem_nhds hr))
+
+theorem pot_deriv {X : ℝ} (hx : -b.M*b.n < X) :
+    HasDerivAt b.potential (X/b.weight X) X := by
+  have hc : ContinuousOn (fun a => a/b.weight a) (Ioi (-b.M*b.n)) :=
+    ContinuousOn.div (by fun_prop) (by unfold weight; fun_prop)
+      (fun _ hv => (h.weight_min hv).1.ne')
+  have sub : uIcc 0 X ⊆ Ioi (-b.M*b.n) := fun _ hv =>
+    lt_of_lt_of_le (lt_min (by linarith only [mul_pos b.M_pos b.n_pos]) hx) hv.1
+  exact intervalIntegral.integral_hasDerivAt_right (hc.mono sub).intervalIntegrable
+    (ContinuousOn.stronglyMeasurableAtFilter isOpen_Ioi hc X hx)
+    (hc.continuousAt (Ioi_mem_nhds hx))
+
+theorem kin_deriv {r : ℝ} (hr : -b.n < r) :
+    HasDerivAt b.kinetic (b.kinP r) r := by
+  have hh := h.H_pos hr
+  have hu : HasDerivAt b.H b.ι r :=
+    (((hasDerivAt_id' r).const_mul b.ι).const_add 1).congr_deriv (by ring)
+  refine ((((hasDerivAt_id' r).add_const b.ell).const_mul b.D).add
+    ((((hasDerivAt_id' r).pow 2).const_mul b.j₆).div (hu.const_mul 2)
+      (by positivity))).congr_deriv ?_
+  unfold kinP
+  simp only [Pi.pow_apply]
+  field_simp
+  ring
+end Last
+end SAIRS.Params
+end
+
+noncomputable section
+open Set Filter Topology LongTime Real
+namespace SAIRS.Params
+
+private theorem kinetic_balance (H d D l j r X : ℝ) (hh : 0 < H) (he : H = 1+d*r) :
+    r*(D*(r+l)+j*r^2/(2*H))+(D+j*(2*r*H-d*r^2)/(2*H^2))*(H*X-r*(r+l)) =
+    D*H*X+j*(r*X-r^2/H*(l+(1-d*l)*r/(2*H)+d*X/2)) := by
+  field_simp
+  rw [he]
+  ring
+
+private theorem balance₆ (X I r m L K w H D j l T fp k kp G f F : ℝ)
+    (hw : 0 < w) (hl : 0 < L)
+    (hk : w*(r*k+kp*(H*X-r*(r+l)))-X*(H*(X+D)-j*r) = -F)
+    (hg : G*(H*X-r*(r+l))=fp*(X-T)) (hf : f=X*(1-X/L)/w) :
+    X/w*(m*(L-X)-K*I*(H*(X+D)-j*r))+
+      (K*(r*I)*k+K*I*(kp*(H*X-r*(r+l)))) -
+      m*L*(l*r+G*(H*X-r*(r+l))) =
+      -m*L*(l*r+fp*(X-T)-f)-K*I/w*F := by
+  rw [hg,hf]
+  field_simp
+  linear_combination K*I*hk
+
+variable {b : Params} (h : b.Last)
+namespace Last
+include h
+theorem balance (hl : 0 < b.L) {X r I : ℝ}
+    (hx : -b.M*b.n < X) (hr : -b.n < r) :
+    X/b.weight X*(b.m*(b.L-X)-b.κ*I*(b.H r*(X+b.D)-b.j₆*r))+
+      (b.κ*(r*I)*b.kinetic r+b.κ*I*(b.kinP r*(b.H r*X-r*(r+b.ell)))) -
+      b.m*b.L*(b.ell*r+b.kernel₆ r*(b.H r*X-r*(r+b.ell))) = b.de₆ X I r := by
+  have hh := h.H_pos hr
+  have hw := (h.weight_min hx).1
+  apply balance₆ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hw hl _ _ rfl
+  · have hk : r*b.kinetic r+b.kinP r*(b.H r*X-r*(r+b.ell)) =
+        b.D*b.H r*X+b.j₆*(r*X-r^2/b.H r*b.R₆ X r) :=
+      kinetic_balance _ _ _ _ _ _ _ hh rfl
+    rw [hk]
+    unfold form₆ B₆ weight
+    ring
+  · unfold kernel₆ T
+    field_simp
+
+theorem deriv₆ (hl : 0 < b.L) {y : ℝ → State} (w : b.Flow y) {t : ℝ} (ht : 0 < t)
+    (hi : inside (y t)) (hr : -b.n < b.ratio (y t)) :
+    HasDerivAt (fun s => b.e₆ (b.X (y s).1) (y s).2.2 (b.ratio (y s)))
+      (b.de₆ (b.X (y t).1) (y t).2.2 (b.ratio (y t))) t := by
+  have hi' := hi.2.2
+  have hx := b.Xlower hi
+  have dx : HasDerivAt (fun s => b.X (y s).1) _ t :=
+    (((w.ds t ht).const_mul b.P).sub_const (b.a*b.B)).congr_deriv (b.dx_id hi')
+  have dr' : HasDerivAt (fun s => b.ratio (y s)) _ t :=
+    ((((w.da t ht).const_mul b.α).div (w.di t ht) hi'.ne').sub_const b.B).congr_deriv
+      (b.dr_id hi')
+  have di := (w.di t ht).congr_deriv (b.r_id hi')
+  have dl : HasDerivAt (fun s => log (y s).2.2) (b.ratio (y t)) t :=
+    (di.log hi'.ne').congr_deriv (mul_div_cancel_right₀ _ hi'.ne')
+  exact ((((h.pot_deriv hx).comp t dx).add
+    ((di.const_mul b.κ).mul ((h.kin_deriv hr).comp t dr'))).sub
+    (((dl.const_mul b.ell).add ((h.G_deriv₆ hr).comp t dr')).const_mul (b.m*b.L))).congr_deriv
+    (h.balance hl hx hr)
+
+theorem cont₆ {x : State} (hi : inside x) (hr : -b.n < b.ratio x) :
+    ContinuousAt (fun z : State => b.e₆ (b.X z.1) z.2.2 (b.ratio z)) x ∧
+    ContinuousAt (fun z : State => b.de₆ (b.X z.1) z.2.2 (b.ratio z)) x := by
+  have hx := b.Xlower hi
+  have hi' := hi.2.2
+  have hh := h.H_pos hr
+  have hw := (h.weight_min hx).1
+  have ht := (h.weight_min (h.RT hr)).1
+  have cx : ContinuousAt (fun z : State => b.X z.1) x := by unfold X; fun_prop
+  have cr := b.ratio_cont hi'
+  have cg := (h.G_deriv₆ hr).continuousAt
+  have cp := (h.pot_deriv hx).continuousAt
+  have ck := (h.kin_deriv hr).continuousAt
+  have ch : Continuous b.H := by unfold H; fun_prop
+  have cw : Continuous b.weight := by unfold weight; fun_prop
+  have ct : ContinuousAt b.T (b.ratio x) := by unfold T; fun_prop (disch := positivity)
+  constructor
+  · unfold e₆
+    fun_prop (disch := positivity)
+  · unfold de₆ gap₆ fp₆ f₆ form₆ R₆
+    fun_prop (disch := positivity)
+
+theorem sign₆ (hl : 0 < b.L) (hg : 11*b.g*b.n ≤ 4*b.M^2)
+    {x : State} (hi : inside x) (hr : -b.n < b.ratio x) :
+    b.de₆ (b.X x.1) x.2.2 (b.ratio x) ≤ 0 ∧
+    (b.de₆ (b.X x.1) x.2.2 (b.ratio x) = 0 → b.dI x = 0) := by
+  have hx := b.Xlower hi
+  obtain ⟨hp,he⟩ := h.gap_sign hl hr hx
+  have hq := h.form_sign hg hr hx
+  have hw := (h.weight_min hx).1
+  have hκ : 0 < b.κ := div_pos b.P_pos b.hα
+  have h₁ := mul_pos b.m_pos hl
+  have h₂ := mul_nonneg (div_pos (mul_pos hκ hi.2.2) hw).le hq
+  unfold de₆
+  constructor
+  · linarith only [mul_nonneg h₁.le hp,h₂]
+  · intro hzero
+    have h0 : b.gap₆ (b.X x.1) (b.ratio x) = 0 := by
+      by_contra hn
+      linarith only [mul_pos h₁ (hp.lt_of_ne (Ne.symm hn)),h₂,hzero]
+    rw [b.r_id hi.2.2,he h0,zero_mul]
+
+theorem section_six (hr : 1 < b.R₀) (hg : 11*b.g*b.n ≤ 4*b.M^2) : b.GAS := by
+  refine ⟨b.stability hr,?_⟩
+  intro y w
+  have hl := b.L_pos hr
+  have hi := w.interior_limit hr
+  have hlow : ∀ x ∈ omega y, -b.n < b.ratio x := w.lower_ratio hr
+  have he : ∀ᶠ t in atTop, -b.n < b.ratio (y t) :=
+    w.orbit.near (P := fun z => -b.n < b.ratio z) fun z hz =>
+      (b.ratio_cont (hi z hz).2.2).eventually (lt_mem_nhds (hlow z hz))
+  have hd := w.orbit.lyapunov
+    (f := fun x => b.e₆ (b.X x.1) x.2.2 (b.ratio x))
+    (d := fun x => b.de₆ (b.X x.1) x.2.2 (b.ratio x))
+    (fun z hz => (h.cont₆ (hi z hz) (hlow z hz)).1)
+    (fun z hz => (h.cont₆ (hi z hz) (hlow z hz)).2)
+    (((eventually_gt_atTop 0).and ((w.evt_inside hr).and he)).mono
+      fun _ ht => h.deriv₆ hl w ht.1 ht.2.1 ht.2.2)
+    (((w.evt_inside hr).and he).mono fun _ ht => (h.sign₆ hl hg ht.1 ht.2).1)
+  exact w.from_velocity hr fun x hx => (h.sign₆ hl hg (hi x hx) (hlow x hx)).2 (hd x hx)
+end Last
+end SAIRS.Params
+end
+
+#print axioms SAIRS.Params.Last.section_six
+
+noncomputable section
+namespace SAIRS.Certificate
+
+/-- A matrix of twice a quadratic form, with three additional versions
+obtained by shifting the off-diagonal entries that involve W. -/
+@[ext] structure Mat where
+  a : ℝ
+  b : ℝ
+  c : ℝ
+  d : ℝ
+  e : ℝ
+  f : ℝ
+  s : ℝ
+
+namespace Mat
+variable (m : Mat)
+
+def form (x y W z r : ℝ) :=
+  m.a*W^2 + m.b*z^2 + m.c*r^2 + 2*m.d*z*r + 2*x*W*z + 2*y*W*r
+
+def Good := ∀ W z r : ℝ, W ≠ 0 ∨ z ≠ 0 ∨ r ≠ 0 →
+  0 < m.form m.e m.f W z r ∧
+  0 < m.form m.e (m.f-m.s) W z r ∧
+  0 < m.form (m.e+m.s) m.f W z r ∧
+  0 < m.form (m.e-m.s) (m.f-m.s) W z r
+
+def det (x y : ℝ) := m.a*(m.b*m.c-m.d^2)-x^2*m.c+2*x*y*m.d-y^2*m.b
+def cert := 0 < m.c ∧ 0 < m.b*m.c-m.d^2 ∧
+  0 < m.det m.e m.f ∧ 0 < m.det m.e (m.f-m.s) ∧
+  0 < m.det (m.e+m.s) m.f ∧ 0 < m.det (m.e-m.s) (m.f-m.s)
+
+theorem diagonal {x y W z r : ℝ} (hc : 0 < m.c) (hb : 0 < m.b*m.c-m.d^2)
+    (hd : 0 < m.det x y) (hne : W ≠ 0 ∨ z ≠ 0 ∨ r ≠ 0) : 0 < m.form x y W z r := by
+  let n := m.b*m.c-m.d^2
+  have hn : 0 < n := hb
+  have hid : n*m.c*m.form x y W z r =
+      n*(m.c*r+m.d*z+y*W)^2+(n*z+(m.c*x-m.d*y)*W)^2+m.c*m.det x y*W^2 := by
+    unfold form det n
+    ring
+  apply pos_of_mul_pos_right _ (mul_pos hn hc).le
+  rw [hid]
+  by_cases hw : W = 0
+  · simp only [hw,mul_zero,add_zero,zero_pow (by decide : (2 : ℕ) ≠ 0)]
+    by_cases hz : z = 0
+    · have hr := (hne.resolve_left (not_ne_iff.mpr hw)).resolve_left (not_ne_iff.mpr hz)
+      rw [hz,mul_zero,add_zero]
+      exact add_pos_of_pos_of_nonneg
+        (mul_pos hn (sq_pos_of_ne_zero (mul_ne_zero hc.ne' hr))) (sq_nonneg _)
+    · exact add_pos_of_nonneg_of_pos (mul_nonneg hn.le (sq_nonneg _))
+        (sq_pos_of_ne_zero (mul_ne_zero hn.ne' hz))
+  · exact add_pos_of_nonneg_of_pos
+      (add_nonneg (mul_nonneg hn.le (sq_nonneg _)) (sq_nonneg _))
+      (mul_pos (mul_pos hc hd) (sq_pos_of_ne_zero hw))
+
+theorem good (h : m.cert) : m.Good := by
+  obtain ⟨hc,hb,h1,h2,h3,h4⟩ := h
+  exact fun _ _ _ hn => ⟨m.diagonal hc hb h1 hn,m.diagonal hc hb h2 hn,
+    m.diagonal hc hb h3 hn,m.diagonal hc hb h4 hn⟩
+
+def scale (t : ℝ) : Mat := ⟨t*m.a,t*m.b,t*m.c,t*m.d,t*m.e,t*m.f,t*m.s⟩
+
+def blend (x : ℝ) (u v : Mat) : Mat :=
+  ⟨(1-x)*u.a+x*v.a,(1-x)*u.b+x*v.b,(1-x)*u.c+x*v.c,(1-x)*u.d+x*v.d,
+   (1-x)*u.e+x*v.e,(1-x)*u.f+x*v.f,(1-x)*u.s+x*v.s⟩
+
+theorem scaled {t : ℝ} (ht : 0 < t) : (m.scale t).Good ↔ m.Good := by
+  unfold Good form scale
+  constructor
+  · intro h W z r hn
+    obtain ⟨h1,h2,h3,h4⟩ := h W z r hn
+    refine ⟨?_,?_,?_,?_⟩ <;> apply pos_of_mul_pos_right _ ht.le
+    · linarith only [h1]
+    · linarith only [h2]
+    · linarith only [h3]
+    · linarith only [h4]
+  · intro h W z r hn
+    obtain ⟨h1,h2,h3,h4⟩ := h W z r hn
+    exact ⟨by linarith only [mul_pos ht h1],by linarith only [mul_pos ht h2],
+      by linarith only [mul_pos ht h3],by linarith only [mul_pos ht h4]⟩
+
+theorem mixed {x : ℝ} (hx : 0 ≤ x) (hx' : x ≤ 1) {u v : Mat}
+    (hu : u.Good) (hv : v.Good) : (blend x u v).Good := by
+  have h (a b : ℝ) (ha : 0 < a) (hb : 0 < b) : 0 < (1-x)*a+x*b := by
+    rcases hx.eq_or_lt with he|he
+    · simpa [← he] using ha
+    · exact add_pos_of_nonneg_of_pos (mul_nonneg (sub_nonneg.mpr hx') ha.le) (mul_pos he hb)
+  intro W z r hn
+  obtain ⟨a,b,c,d⟩ := hu W z r hn
+  obtain ⟨e,f,g,k⟩ := hv W z r hn
+  have h1 := h _ _ a e
+  have h2 := h _ _ b f
+  have h3 := h _ _ c g
+  have h4 := h _ _ d k
+  simp only [blend,form] at h1 h2 h3 h4 ⊢
+  exact ⟨by linarith only [h1],by linarith only [h2],by linarith only [h3],by linarith only [h4]⟩
+
+def cubic (x : ℝ) (a b c d : Mat) :=
+  blend x (blend x (blend x a b) (blend x b c)) (blend x (blend x b c) (blend x c d))
+
+theorem cubic_good {x : ℝ} (hx : 0 ≤ x) (hx' : x ≤ 1) {a b c d : Mat}
+    (ha : a.Good) (hb : b.Good) (hc : c.Good) (hd : d.Good) :
+    (cubic x a b c d).Good :=
+  mixed hx hx' (mixed hx hx' (mixed hx hx' ha hb) (mixed hx hx' hb hc))
+    (mixed hx hx' (mixed hx hx' hb hc) (mixed hx hx' hc hd))
+
+theorem affine {f : ℝ → Mat} {a b t : ℝ} (h₁ : a ≤ t) (h₂ : t ≤ b)
+    (h : ∀ x, f ((1-x)*a+x*b) = blend x (f a) (f b))
+    (ha : (f a).Good) (hb : (f b).Good) : (f t).Good := by
+  rcases (h₁.trans h₂).eq_or_lt with he|he
+  · rwa [le_antisymm h₂ (he ▸ h₁)]
+  have hu := sub_pos.mpr he
+  have h0 := div_nonneg (sub_nonneg.mpr h₁) hu.le
+  have h1 := (div_le_one hu).mpr (sub_le_sub_right h₂ a)
+  have eq : (1-(t-a)/(b-a))*a+(t-a)/(b-a)*b=t := by field_simp; ring
+  exact (eq ▸ h ((t-a)/(b-a)) : f t = _).symm ▸ mixed h0 h1 ha hb
+
+end Mat
+end SAIRS.Certificate
+end
+
+noncomputable section
+namespace SAIRS.Certificate
+
+/-- Matrices scaled by 4 h d N. The additional factor 36 below clears
+denominators in the cubic Bernstein coefficients. Each of the four
+coefficient matrices has four versions, as specified in Mat.Good. -/
+def packet (n h b d l N : ℝ) : Mat :=
+  let w := h*(1+n)-n
+  ⟨8*h*d*N, 8*w*N, 8*b^2*l, 2*b*h*N,
+   h*d*N+4*w*N, 4*b*l*d+4*b*h*N-3*b*d*N, 3*(h-b)*d*N⟩
+
+theorem endpt0000 (n : ℝ) (hn : 1/2 ≤ n) (hn' : n ≤ 1) :
+    (packet n 1 n (1+4*n) (n+1) (1+2*n)).Good := by
+  let p0 : Mat := ⟨1728,576,108,72,504,144,324⟩
+  let p1 : Mat := ⟨2400,672,192,108,636,198,342⟩
+  let p2 : Mat := ⟨3264,768,336,156,792,246,270⟩
+  let p3 : Mat := ⟨4320,864,576,216,972,252,0⟩
+  have eq : (packet n 1 n (1+4*n) (n+1) (1+2*n)).scale 36 = Mat.cubic (2*n-1) p0 p1 p2 p3 := by
+    ext <;> simp only [packet,Mat.scale,Mat.cubic,Mat.blend,p0,p1,p2,p3] <;> ring
+  apply (Mat.scaled _ (by norm_num : (0 : ℝ) < 36)).mp
+  rw [eq]
+  apply Mat.cubic_good (by linarith only [hn]) (by linarith only [hn'])
+  all_goals apply Mat.good
+  all_goals norm_num [Mat.cert, Mat.det, p0, p1, p2, p3]
+
+theorem endpt0001 (n : ℝ) (hn : 1/2 ≤ n) (hn' : n ≤ 1) :
+    (packet n 1 n (1+4*n) 1 1).Good := by
+  let p0 : Mat := ⟨864,288,72,36,252,126,162⟩
+  let p1 : Mat := ⟨1056,288,120,48,276,180,144⟩
+  let p2 : Mat := ⟨1248,288,192,60,300,246,90⟩
+  let p3 : Mat := ⟨1440,288,288,72,324,324,0⟩
+  have eq : (packet n 1 n (1+4*n) 1 1).scale 36 = Mat.cubic (2*n-1) p0 p1 p2 p3 := by
+    ext <;> simp only [packet,Mat.scale,Mat.cubic,Mat.blend,p0,p1,p2,p3] <;> ring
+  apply (Mat.scaled _ (by norm_num : (0 : ℝ) < 36)).mp
+  rw [eq]
+  apply Mat.cubic_good (by linarith only [hn]) (by linarith only [hn'])
+  all_goals apply Mat.good
+  all_goals norm_num [Mat.cert, Mat.det, p0, p1, p2, p3]
+
+theorem endpt0010 (n : ℝ) (hn : 1/2 ≤ n) (hn' : n ≤ 1) :
+    (packet n 1 n (4/3+n) (n+1) (1+2*n)).Good := by
+  let p0 : Mat := ⟨1056,576,108,72,420,144,198⟩
+  let p1 : Mat := ⟨1328,672,192,108,502,205,183⟩
+  let p2 : Mat := ⟨1648,768,336,156,590,276,126⟩
+  let p3 : Mat := ⟨2016,864,576,216,684,348,0⟩
+  have eq : (packet n 1 n (4/3+n) (n+1) (1+2*n)).scale 36 = Mat.cubic (2*n-1) p0 p1 p2 p3 := by
+    ext <;> simp only [packet,Mat.scale,Mat.cubic,Mat.blend,p0,p1,p2,p3] <;> ring
+  apply (Mat.scaled _ (by norm_num : (0 : ℝ) < 36)).mp
+  rw [eq]
+  apply Mat.cubic_good (by linarith only [hn]) (by linarith only [hn'])
+  all_goals apply Mat.good
+  all_goals norm_num [Mat.cert, Mat.det, p0, p1, p2, p3]
+
+theorem endpt0011 (n : ℝ) (hn : 1/2 ≤ n) (hn' : n ≤ 1) :
+    (packet n 1 n (4/3+n) 1 1).Good := by
+  let p0 : Mat := ⟨528,288,72,36,210,105,99⟩
+  let p1 : Mat := ⟨576,288,120,48,216,143,75⟩
+  let p2 : Mat := ⟨624,288,192,60,222,184,42⟩
+  let p3 : Mat := ⟨672,288,288,72,228,228,0⟩
+  have eq : (packet n 1 n (4/3+n) 1 1).scale 36 = Mat.cubic (2*n-1) p0 p1 p2 p3 := by
+    ext <;> simp only [packet,Mat.scale,Mat.cubic,Mat.blend,p0,p1,p2,p3] <;> ring
+  apply (Mat.scaled _ (by norm_num : (0 : ℝ) < 36)).mp
+  rw [eq]
+  apply Mat.cubic_good (by linarith only [hn]) (by linarith only [hn'])
+  all_goals apply Mat.good
+  all_goals norm_num [Mat.cert, Mat.det, p0, p1, p2, p3]
+
+theorem endpt0100 (n : ℝ) (hn : 1/2 ≤ n) (hn' : n ≤ 1) :
+    (packet n 1 1 (1+4*n) (n+1) (1+2*n)).Good := by
+  let p0 : Mat := ⟨1728,576,432,144,504,288,0⟩
+  let p1 : Mat := ⟨2400,672,480,168,636,300,0⟩
+  let p2 : Mat := ⟨3264,768,528,192,792,288,0⟩
+  let p3 : Mat := ⟨4320,864,576,216,972,252,0⟩
+  have eq : (packet n 1 1 (1+4*n) (n+1) (1+2*n)).scale 36 = Mat.cubic (2*n-1) p0 p1 p2 p3 := by
+    ext <;> simp only [packet,Mat.scale,Mat.cubic,Mat.blend,p0,p1,p2,p3] <;> ring
+  apply (Mat.scaled _ (by norm_num : (0 : ℝ) < 36)).mp
+  rw [eq]
+  apply Mat.cubic_good (by linarith only [hn]) (by linarith only [hn'])
+  all_goals apply Mat.good
+  all_goals norm_num [Mat.cert, Mat.det, p0, p1, p2, p3]
+
+theorem endpt0101 (n : ℝ) (hn : 1/2 ≤ n) (hn' : n ≤ 1) :
+    (packet n 1 1 (1+4*n) 1 1).Good := by
+  let p0 : Mat := ⟨864,288,288,72,252,252,0⟩
+  let p1 : Mat := ⟨1056,288,288,72,276,276,0⟩
+  let p2 : Mat := ⟨1248,288,288,72,300,300,0⟩
+  let p3 : Mat := ⟨1440,288,288,72,324,324,0⟩
+  have eq : (packet n 1 1 (1+4*n) 1 1).scale 36 = Mat.cubic (2*n-1) p0 p1 p2 p3 := by
+    ext <;> simp only [packet,Mat.scale,Mat.cubic,Mat.blend,p0,p1,p2,p3] <;> ring
+  apply (Mat.scaled _ (by norm_num : (0 : ℝ) < 36)).mp
+  rw [eq]
+  apply Mat.cubic_good (by linarith only [hn]) (by linarith only [hn'])
+  all_goals apply Mat.good
+  all_goals norm_num [Mat.cert, Mat.det, p0, p1, p2, p3]
+
+theorem endpt0110 (n : ℝ) (hn : 1/2 ≤ n) (hn' : n ≤ 1) :
+    (packet n 1 1 (4/3+n) (n+1) (1+2*n)).Good := by
+  let p0 : Mat := ⟨1056,576,432,144,420,288,0⟩
+  let p1 : Mat := ⟨1328,672,480,168,502,314,0⟩
+  let p2 : Mat := ⟨1648,768,528,192,590,334,0⟩
+  let p3 : Mat := ⟨2016,864,576,216,684,348,0⟩
+  have eq : (packet n 1 1 (4/3+n) (n+1) (1+2*n)).scale 36 = Mat.cubic (2*n-1) p0 p1 p2 p3 := by
+    ext <;> simp only [packet,Mat.scale,Mat.cubic,Mat.blend,p0,p1,p2,p3] <;> ring
+  apply (Mat.scaled _ (by norm_num : (0 : ℝ) < 36)).mp
+  rw [eq]
+  apply Mat.cubic_good (by linarith only [hn]) (by linarith only [hn'])
+  all_goals apply Mat.good
+  all_goals norm_num [Mat.cert, Mat.det, p0, p1, p2, p3]
+
+theorem endpt0111 (n : ℝ) (hn : 1/2 ≤ n) (hn' : n ≤ 1) :
+    (packet n 1 1 (4/3+n) 1 1).Good := by
+  let p0 : Mat := ⟨528,288,288,72,210,210,0⟩
+  let p1 : Mat := ⟨576,288,288,72,216,216,0⟩
+  let p2 : Mat := ⟨624,288,288,72,222,222,0⟩
+  let p3 : Mat := ⟨672,288,288,72,228,228,0⟩
+  have eq : (packet n 1 1 (4/3+n) 1 1).scale 36 = Mat.cubic (2*n-1) p0 p1 p2 p3 := by
+    ext <;> simp only [packet,Mat.scale,Mat.cubic,Mat.blend,p0,p1,p2,p3] <;> ring
+  apply (Mat.scaled _ (by norm_num : (0 : ℝ) < 36)).mp
+  rw [eq]
+  apply Mat.cubic_good (by linarith only [hn]) (by linarith only [hn'])
+  all_goals apply Mat.good
+  all_goals norm_num [Mat.cert, Mat.det, p0, p1, p2, p3]
+
+theorem endpt1000 (n : ℝ) (hn : 1/2 ≤ n) (hn' : n ≤ 1) :
+    (packet n (1+n) n (1+4*n) (n+(1+n)) (1+2*n)).Good := by
+  let p0 : Mat := ⟨2592,1008,144,108,828,324,648⟩
+  let p1 : Mat := ⟨3888,1368,264,174,1170,534,900⟩
+  let p2 : Mat := ⟨5808,1872,480,276,1662,870,1224⟩
+  let p3 : Mat := ⟨8640,2592,864,432,2376,1404,1620⟩
+  have eq : (packet n (1+n) n (1+4*n) (n+(1+n)) (1+2*n)).scale 36 = Mat.cubic (2*n-1) p0 p1 p2 p3 := by
+    ext <;> simp only [packet,Mat.scale,Mat.cubic,Mat.blend,p0,p1,p2,p3] <;> ring
+  apply (Mat.scaled _ (by norm_num : (0 : ℝ) < 36)).mp
+  rw [eq]
+  apply Mat.cubic_good (by linarith only [hn]) (by linarith only [hn'])
+  all_goals apply Mat.good
+  all_goals norm_num [Mat.cert, Mat.det, p0, p1, p2, p3]
+
+theorem endpt1001 (n : ℝ) (hn : 1/2 ≤ n) (hn' : n ≤ 1) :
+    (packet n (1+n) n (1+4*n) 1 1).Good := by
+  let p0 : Mat := ⟨1296,504,72,54,414,162,324⟩
+  let p1 : Mat := ⟨1728,600,120,78,516,240,396⟩
+  let p2 : Mat := ⟨2256,720,192,108,642,342,468⟩
+  let p3 : Mat := ⟨2880,864,288,144,792,468,540⟩
+  have eq : (packet n (1+n) n (1+4*n) 1 1).scale 36 = Mat.cubic (2*n-1) p0 p1 p2 p3 := by
+    ext <;> simp only [packet,Mat.scale,Mat.cubic,Mat.blend,p0,p1,p2,p3] <;> ring
+  apply (Mat.scaled _ (by norm_num : (0 : ℝ) < 36)).mp
+  rw [eq]
+  apply Mat.cubic_good (by linarith only [hn]) (by linarith only [hn'])
+  all_goals apply Mat.good
+  all_goals norm_num [Mat.cert, Mat.det, p0, p1, p2, p3]
+
+theorem endpt1010 (n : ℝ) (hn : 1/2 ≤ n) (hn' : n ≤ 1) :
+    (packet n (1+n) n (4/3+n) (n+(1+n)) (1+2*n)).Good := by
+  let p0 : Mat := ⟨1584,1008,144,108,702,282,396⟩
+  let p1 : Mat := ⟨2168,1368,264,174,955,453,498⟩
+  let p2 : Mat := ⟨2960,1872,480,276,1306,716,618⟩
+  let p3 : Mat := ⟨4032,2592,864,432,1800,1116,756⟩
+  have eq : (packet n (1+n) n (4/3+n) (n+(1+n)) (1+2*n)).scale 36 = Mat.cubic (2*n-1) p0 p1 p2 p3 := by
+    ext <;> simp only [packet,Mat.scale,Mat.cubic,Mat.blend,p0,p1,p2,p3] <;> ring
+  apply (Mat.scaled _ (by norm_num : (0 : ℝ) < 36)).mp
+  rw [eq]
+  apply Mat.cubic_good (by linarith only [hn]) (by linarith only [hn'])
+  all_goals apply Mat.good
+  all_goals norm_num [Mat.cert, Mat.det, p0, p1, p2, p3]
+
+theorem endpt1011 (n : ℝ) (hn : 1/2 ≤ n) (hn' : n ≤ 1) :
+    (packet n (1+n) n (4/3+n) 1 1).Good := by
+  let p0 : Mat := ⟨792,504,72,54,351,141,198⟩
+  let p1 : Mat := ⟨952,600,120,78,419,203,216⟩
+  let p2 : Mat := ⟨1136,720,192,108,502,280,234⟩
+  let p3 : Mat := ⟨1344,864,288,144,600,372,252⟩
+  have eq : (packet n (1+n) n (4/3+n) 1 1).scale 36 = Mat.cubic (2*n-1) p0 p1 p2 p3 := by
+    ext <;> simp only [packet,Mat.scale,Mat.cubic,Mat.blend,p0,p1,p2,p3] <;> ring
+  apply (Mat.scaled _ (by norm_num : (0 : ℝ) < 36)).mp
+  rw [eq]
+  apply Mat.cubic_good (by linarith only [hn]) (by linarith only [hn'])
+  all_goals apply Mat.good
+  all_goals norm_num [Mat.cert, Mat.det, p0, p1, p2, p3]
+
+theorem endpt1100 (n : ℝ) (hn : 1/2 ≤ n) (hn' : n ≤ 1) :
+    (packet n (1+n) 1 (1+4*n) (n+(1+n)) (1+2*n)).Good := by
+  let p0 : Mat := ⟨2592,1008,576,216,828,648,324⟩
+  let p1 : Mat := ⟨3888,1368,672,276,1170,852,558⟩
+  let p2 : Mat := ⟨5808,1872,768,348,1662,1104,954⟩
+  let p3 : Mat := ⟨8640,2592,864,432,2376,1404,1620⟩
+  have eq : (packet n (1+n) 1 (1+4*n) (n+(1+n)) (1+2*n)).scale 36 = Mat.cubic (2*n-1) p0 p1 p2 p3 := by
+    ext <;> simp only [packet,Mat.scale,Mat.cubic,Mat.blend,p0,p1,p2,p3] <;> ring
+  apply (Mat.scaled _ (by norm_num : (0 : ℝ) < 36)).mp
+  rw [eq]
+  apply Mat.cubic_good (by linarith only [hn]) (by linarith only [hn'])
+  all_goals apply Mat.good
+  all_goals norm_num [Mat.cert, Mat.det, p0, p1, p2, p3]
+
+theorem endpt1101 (n : ℝ) (hn : 1/2 ≤ n) (hn' : n ≤ 1) :
+    (packet n (1+n) 1 (1+4*n) 1 1).Good := by
+  let p0 : Mat := ⟨1296,504,288,108,414,324,162⟩
+  let p1 : Mat := ⟨1728,600,288,120,516,372,252⟩
+  let p2 : Mat := ⟨2256,720,288,132,642,420,378⟩
+  let p3 : Mat := ⟨2880,864,288,144,792,468,540⟩
+  have eq : (packet n (1+n) 1 (1+4*n) 1 1).scale 36 = Mat.cubic (2*n-1) p0 p1 p2 p3 := by
+    ext <;> simp only [packet,Mat.scale,Mat.cubic,Mat.blend,p0,p1,p2,p3] <;> ring
+  apply (Mat.scaled _ (by norm_num : (0 : ℝ) < 36)).mp
+  rw [eq]
+  apply Mat.cubic_good (by linarith only [hn]) (by linarith only [hn'])
+  all_goals apply Mat.good
+  all_goals norm_num [Mat.cert, Mat.det, p0, p1, p2, p3]
+
+theorem endpt1110 (n : ℝ) (hn : 1/2 ≤ n) (hn' : n ≤ 1) :
+    (packet n (1+n) 1 (4/3+n) (n+(1+n)) (1+2*n)).Good := by
+  let p0 : Mat := ⟨1584,1008,576,216,702,564,198⟩
+  let p1 : Mat := ⟨2168,1368,672,276,955,718,315⟩
+  let p2 : Mat := ⟨2960,1872,768,348,1306,902,492⟩
+  let p3 : Mat := ⟨4032,2592,864,432,1800,1116,756⟩
+  have eq : (packet n (1+n) 1 (4/3+n) (n+(1+n)) (1+2*n)).scale 36 = Mat.cubic (2*n-1) p0 p1 p2 p3 := by
+    ext <;> simp only [packet,Mat.scale,Mat.cubic,Mat.blend,p0,p1,p2,p3] <;> ring
+  apply (Mat.scaled _ (by norm_num : (0 : ℝ) < 36)).mp
+  rw [eq]
+  apply Mat.cubic_good (by linarith only [hn]) (by linarith only [hn'])
+  all_goals apply Mat.good
+  all_goals norm_num [Mat.cert, Mat.det, p0, p1, p2, p3]
+
+theorem endpt1111 (n : ℝ) (hn : 1/2 ≤ n) (hn' : n ≤ 1) :
+    (packet n (1+n) 1 (4/3+n) 1 1).Good := by
+  let p0 : Mat := ⟨792,504,288,108,351,282,99⟩
+  let p1 : Mat := ⟨952,600,288,120,419,312,141⟩
+  let p2 : Mat := ⟨1136,720,288,132,502,342,192⟩
+  let p3 : Mat := ⟨1344,864,288,144,600,372,252⟩
+  have eq : (packet n (1+n) 1 (4/3+n) 1 1).scale 36 = Mat.cubic (2*n-1) p0 p1 p2 p3 := by
+    ext <;> simp only [packet,Mat.scale,Mat.cubic,Mat.blend,p0,p1,p2,p3] <;> ring
+  apply (Mat.scaled _ (by norm_num : (0 : ℝ) < 36)).mp
+  rw [eq]
+  apply Mat.cubic_good (by linarith only [hn]) (by linarith only [hn'])
+  all_goals apply Mat.good
+  all_goals norm_num [Mat.cert, Mat.det, p0, p1, p2, p3]
+
+end SAIRS.Certificate
+end
+
+noncomputable section
+namespace SAIRS.Certificate
+
+def normal (σ H η q : ℝ) : Mat :=
+  ⟨2,2*η,2*η*H*q,η*H/2,1/4+η,q+η*H-3*σ/4,3*(1-σ)/4⟩
+
+theorem top_bottom {n b h : ℝ} (hn : 1/2 ≤ n) (hu : n ≤ 1) (hb : b = n ∨ b = 1)
+    (h₁ : 1 ≤ h) (h₂ : h ≤ 1+n)
+    {d : ℝ} (hd : d = 1+4*n ∨ d = 4/3+n) :
+    (packet n h b d (n+h) (1+2*n)).Good ∧ (packet n h b d 1 1).Good := by
+  constructor
+  · apply Mat.affine (f := fun x => packet n x b d (n+x) (1+2*n)) h₁ h₂
+    · intro x
+      ext <;> simp only [packet,Mat.blend] <;> ring
+    · rcases hb with rfl|rfl <;> rcases hd with rfl|rfl
+      · exact endpt0000 _ hn hu
+      · exact endpt0010 _ hn hu
+      · exact endpt0100 _ hn hu
+      · exact endpt0110 _ hn hu
+    · rcases hb with rfl|rfl <;> rcases hd with rfl|rfl
+      · exact endpt1000 _ hn hu
+      · exact endpt1010 _ hn hu
+      · exact endpt1100 _ hn hu
+      · exact endpt1110 _ hn hu
+  · apply Mat.affine (f := fun x => packet n x b d 1 1) h₁ h₂
+    · intro x
+      ext <;> simp only [packet,Mat.blend] <;> ring
+    · rcases hb with rfl|rfl <;> rcases hd with rfl|rfl
+      · exact endpt0001 _ hn hu
+      · exact endpt0011 _ hn hu
+      · exact endpt0101 _ hn hu
+      · exact endpt0111 _ hn hu
+    · rcases hb with rfl|rfl <;> rcases hd with rfl|rfl
+      · exact endpt1001 _ hn hu
+      · exact endpt1011 _ hn hu
+      · exact endpt1101 _ hn hu
+      · exact endpt1111 _ hn hu
+
+theorem unscale {n h b d l N u : ℝ} (hh : 0 < h) (hd : 0 < d) (hN : 0 < N)
+    (hu : 0 < u) (hU : h*u = h*(1+n)-n) (ht : (packet n h b d l N).Good) :
+    (normal (b/h) (b/u) (u/d) (b*l/(h*N))).Good := by
+  apply (Mat.scaled _ (by positivity : 0 < 4*h*d*N)).mp
+  have he : (normal (b/h) (b/u) (u/d) (b*l/(h*N))).scale (4*h*d*N) =
+      packet n h b d l N := by
+    ext <;> simp only [normal,Mat.scale,packet,← hU] <;> field_simp <;> ring
+  rwa [he]
+
+theorem four_forms {n h b u η q : ℝ}
+    (hn : 1/2 ≤ n) (hu : n ≤ 1) (hb : b = n ∨ b = 1)
+    (h₁ : 1 ≤ h) (h₂ : h ≤ 1+n)
+    (hp : 0 < u) (hU : h*u = h*(1+n)-n)
+    (hη : u/(1+4*n) ≤ η) (hη' : η ≤ u/(4/3+n))
+    (hq : b*(n+h)/(h*(1+2*n)) ≤ q) (hq' : q ≤ b/h) :
+    (normal (b/h) (b/u) η q).Good := by
+  have hh : 0 < h := by linarith
+  have hN : 0 < 1+2*n := by linarith
+  have good (d : ℝ) (hd : d = 1+4*n ∨ d = 4/3+n) :
+      (normal (b/h) (b/u) (u/d) q).Good := by
+    have hd' : 0 < d := by rcases hd with rfl|rfl <;> linarith
+    obtain ⟨hlo,hhi⟩ := top_bottom hn hu hb h₁ h₂ hd
+    apply Mat.affine (f := normal (b/h) (b/u) (u/d)) hq hq'
+    · intro x
+      ext <;> simp only [normal,Mat.blend] <;> ring
+    · exact unscale hh hd' hN hp hU hlo
+    · simpa only [mul_one] using unscale hh hd' one_pos hp hU hhi
+  apply Mat.affine (f := fun a => normal (b/h) (b/u) a q) hη hη'
+  · intro x
+    ext <;> simp only [normal,Mat.blend] <;> ring
+  · exact good _ (.inl rfl)
+  · exact good _ (.inr rfl)
+end SAIRS.Certificate
+end
+
+#print axioms SAIRS.Certificate.four_forms
+
+noncomputable section
+open SAIRS.Certificate
+namespace SAIRS.Params
+variable (b : Params)
+def h₇ := b.P/b.p
+def σ₇ := b.B*b.ι
+def q₇ := b.B*(b.a*b.B*b.ι+b.g)/b.D
+def H₇ := b.B/b.ell
+def η₇ := b.m*b.ell/b.D
+
+namespace Last
+variable {b : Params} (h : b.Last)
+include h
+theorem height : b.M < b.h₇ ∧ b.h₇ < b.k := by
+  have hp := b.hq.trans h.reverse
+  unfold h₇
+  constructor
+  · rw [lt_div_iff₀ hp,mul_comm]
+    exact b.high_M h.high
+  · rw [div_lt_iff₀ hp]
+    unfold P k
+    linarith only [mul_lt_mul_of_pos_left h.reverse b.hα]
+
+theorem inv_height : b.h₇*b.ι = 1 := by
+  have hp := b.hq.trans h.reverse
+  have hP := b.P_pos
+  unfold h₇ ι
+  field_simp
+
+theorem large (hg : 4*b.M^2 < 11*b.g*b.n) :
+    b.M/3 < b.g ∧ b.M/2 ≤ b.n := by
+  have hm := b.M_pos
+  have h₁ : b.M/3 < b.g := by
+    apply lt_of_mul_lt_mul_right _ hm.le
+    linarith only [hg,mul_le_mul_of_nonneg_left b.nM b.hg,sq_pos_of_pos hm]
+  refine ⟨h₁,?_⟩
+  by_contra! hh
+  have hx : 8*b.M < 11*b.g := by
+    apply lt_of_mul_lt_mul_right _ hm.le
+    linarith only [hg,mul_le_mul_of_nonneg_left hh.le b.hg]
+  linarith only [sq_lt_sq' (by linarith only [hm,b.hg] : -(11*b.g) < 8*b.M) hx,
+    b.g_small h.small,mul_le_mul_of_nonneg_left hh.le hm.le,sq_pos_of_pos hm]
+
+theorem eta_bounds (hg : 4*b.M^2 < 11*b.g*b.n) :
+    (b.ell/b.M)/(1+4*(b.n/b.M)) ≤ b.η₇ ∧ b.η₇ ≤ (b.ell/b.M)/(4/3+b.n/b.M) := by
+  have hm := b.M_pos
+  have hd := b.D_pos
+  have hn := b.n_pos
+  have he := b.ell_pos
+  have h₀ : b.g < b.m := by unfold m; linarith only [b.hμ,b.hν]
+  have h₁ := (h.large hg).1
+  have h₂ : b.D ≤ b.m*(b.M+4*b.n) := by
+    rw [b.D_id]
+    linarith only [mul_le_mul_of_nonneg_left b.k_upper.le b.hg,
+      mul_lt_mul_of_pos_right h₁ hn,mul_lt_mul_of_pos_right h₀ (by positivity : 0 < b.M+4*b.n)]
+  have h₃ : b.m*(4/3*b.M+b.n) ≤ b.D := by
+    apply le_trans _ h.small.le
+    rw [b.C_id]
+    exact mul_le_mul_of_nonneg_left (by linarith) b.m_pos.le
+  unfold η₇
+  constructor
+  · rw [div_le_div_iff₀ (by positivity) hd]
+    field_simp
+    linarith only [h₂]
+  · rw [div_le_div_iff₀ hd (by positivity)]
+    field_simp
+    linarith only [h₃]
+
+theorem q_bounds :
+    (b.B/b.M)*(b.n/b.M+b.h₇/b.M)/((b.h₇/b.M)*(1+2*(b.n/b.M))) ≤ b.q₇ ∧
+    b.q₇ ≤ b.B/b.M/(b.h₇/b.M) := by
+  have hm := b.M_pos
+  have hb := b.B_pos
+  have hn := b.n_pos
+  have hd := b.D_pos
+  have hh := hm.trans h.height.1
+  have he : b.q₇ = b.B*(b.M*b.n+b.g*b.h₇)/(b.h₇*b.D) := by
+    unfold q₇
+    rw [b.Mn,div_eq_div_iff hd.ne' (mul_pos hh hd).ne']
+    linear_combination b.B*b.a*b.B*b.D*h.inv_height
+  rw [he]
+  have hsmall : (b.n+b.h₇)*b.D ≤ (b.M+2*b.n)*(b.M*b.n+b.g*b.h₇) := by
+    rw [b.D_id]
+    have hg := b.gM h.small
+    linarith only [mul_pos (mul_pos hn (sub_pos.mpr hg))
+      (sub_pos.mpr (h.height.2.trans b.k_upper)),
+      mul_nonneg (mul_nonneg b.hg (sub_nonneg.mpr b.k_upper.le)) (add_pos hn hh).le]
+  have hbig : b.M*b.n+b.g*b.h₇ ≤ b.D := by
+    rw [b.D_id]
+    exact add_le_add le_rfl (mul_le_mul_of_nonneg_left h.height.2.le b.hg)
+  constructor
+  · rw [div_le_div_iff₀ (by positivity) (by positivity)]
+    field_simp
+    linarith only [hsmall]
+  · field_simp
+    linarith only [hbig]
+
+theorem good₇ (hg : 4*b.M^2 < 11*b.g*b.n) :
+    (normal b.σ₇ b.H₇ b.η₇ b.q₇).Good := by
+  have hm := b.M_pos
+  have he := b.ell_pos
+  have hh := hm.trans h.height.1
+  have hn : 1/2 ≤ b.n/b.M := (le_div_iff₀ hm).mpr (by linarith only [(h.large hg).2])
+  have hu : b.n/b.M ≤ 1 := (div_le_one hm).mpr b.nM
+  have hb : b.B/b.M = b.n/b.M ∨ b.B/b.M = 1 := by
+    rcases le_total b.B b.a with h'|h'
+    · left; unfold n; rw [min_eq_right h']
+    · right; exact (div_eq_one_iff_eq hm.ne').mpr (max_eq_right h').symm
+  have h₁ : 1 ≤ b.h₇/b.M := (one_le_div hm).mpr h.height.1.le
+  have h₂ : b.h₇/b.M ≤ 1+b.n/b.M := by
+    field_simp
+    linarith only [h.height.2,b.k_upper]
+  have hU : b.h₇/b.M*(b.ell/b.M) = b.h₇/b.M*(1+b.n/b.M)-b.n/b.M := by
+    field_simp
+    rw [b.ell_id]
+    unfold s₆
+    linear_combination -b.M*b.n*h.inv_height
+  have hs : b.σ₇ = b.B/b.M/(b.h₇/b.M) := by
+    unfold σ₇
+    field_simp
+    linear_combination b.B*h.inv_height
+  have hH : b.H₇ = b.B/b.M/(b.ell/b.M) := by unfold H₇; field_simp
+  rw [hs,hH]
+  exact four_forms hn hu hb h₁ h₂ (div_pos he hm) hU
+    (h.eta_bounds hg).1 (h.eta_bounds hg).2 h.q_bounds.1 h.q_bounds.2
+end Last
+end SAIRS.Params
+end
+
+noncomputable section
+namespace SAIRS.Certificate
+
+/-- Bound the nonquadratic remainder by one of four simple expressions. -/
+theorem remainder (Y Z W u : ℝ) (hY : 0 < Y) (hZ : 0 < Z)
+    (hu : 0 < u) (hw : -W ≤ u) :
+    let e := Y-Z
+    let z := Z-1
+    let rem := u*e^2/(Y*Z)-W*e/Y
+    0 ≤ rem ∨ -W*e ≤ rem ∨ W*z ≤ rem ∨ -W*(z+e) ≤ rem := by
+  dsimp only
+  have h0 : -W*(Y-Z)/Y ≤ u*(Y-Z)^2/(Y*Z)-W*(Y-Z)/Y := by
+    rw [neg_mul,neg_div]
+    linarith only [div_nonneg (mul_nonneg hu.le (sq_nonneg (Y-Z))) (mul_pos hY hZ).le]
+  have h1 : -W*(Y-Z)/Z ≤ u*(Y-Z)^2/(Y*Z)-W*(Y-Z)/Y := by
+    field_simp
+    linarith only [mul_le_mul_of_nonneg_right hw (sq_nonneg (Y-Z))]
+  rcases le_or_gt (W*(Y-Z)) 0 with hn|hp
+  · left
+    apply le_trans _ h0
+    rw [neg_mul]
+    exact div_nonneg (neg_nonneg.mpr hn) hY.le
+  right
+  rcases le_total Z Y with h|h
+  · have hw' : 0 < W := pos_of_mul_pos_left hp (sub_nonneg.mpr h)
+    rcases le_total 1 Y with h'|h'
+    · left
+      apply le_trans _ h0
+      rw [le_div_iff₀ hY,neg_mul]
+      linarith only [mul_le_mul_of_nonneg_left h' hp.le]
+    · right; left
+      apply le_trans _ h0
+      rw [le_div_iff₀ hY]
+      linarith only [mul_nonneg (mul_pos hw' hZ).le (sub_nonneg.mpr h')]
+  · have hw' : W < 0 := by
+      by_contra! hh
+      exact (not_le.mpr hp) (mul_nonpos_of_nonneg_of_nonpos hh (sub_nonpos.mpr h))
+    rcases le_total 1 Z with h'|h'
+    · left
+      apply le_trans _ h1
+      rw [le_div_iff₀ hZ,neg_mul]
+      linarith only [mul_le_mul_of_nonneg_left h' hp.le]
+    · right; right
+      apply le_trans _ h1
+      rw [le_div_iff₀ hZ]
+      linarith only [mul_nonneg (mul_pos (neg_pos.mpr hw') hY).le (sub_nonneg.mpr h')]
+
+def quadratic (σ H η q W z e : ℝ) := W^2+η*z^2+η*H*q*e^2+
+  (1+η-3/4)*W*z+(q+η*H-3*σ/4)*W*e+η*H/2*e*z
+def decrease (σ H η q Y Z W u : ℝ) :=
+  quadratic σ H η q W (Z-1) (Y-Z)+3*(1-σ)/4*(u*(Y-Z)^2/(Y*Z)-W*(Y-Z)/Y)
+
+theorem decay_pos {σ H η q Y Z W u : ℝ} (h : (normal σ H η q).Good)
+    (hs : 0 ≤ 1-σ) (hY : 0 < Y) (hZ : 0 < Z) (hu : 0 < u) (hw : -W ≤ u)
+    (hoff : W ≠ 0 ∨ Z-1 ≠ 0 ∨ Y-Z ≠ 0) :
+    0 < decrease σ H η q Y Z W u := by
+  obtain ⟨h1,h2,h3,h4⟩ := h _ _ _ hoff
+  simp only [normal,Mat.form] at h1 h2 h3 h4
+  have hn : 0 ≤ 3*(1-σ)/4 := by positivity
+  unfold decrease quadratic
+  rcases remainder Y Z W u hY hZ hu hw with h0|h0|h0|h0
+  · linarith only [h1,mul_le_mul_of_nonneg_left h0 hn]
+  · linarith only [h2,mul_le_mul_of_nonneg_left h0 hn]
+  · linarith only [h3,mul_le_mul_of_nonneg_left h0 hn]
+  · linarith only [h4,mul_le_mul_of_nonneg_left h0 hn]
+
+theorem decay_zero {σ H η q Y Z W u : ℝ} (h : (normal σ H η q).Good)
+    (hs : 0 ≤ 1-σ) (hY : 0 < Y) (hZ : 0 < Z) (hu : 0 < u) (hw : -W ≤ u) :
+    0 ≤ decrease σ H η q Y Z W u ∧ (decrease σ H η q Y Z W u = 0 → Y-Z = 0) := by
+  by_cases hoff : W ≠ 0 ∨ Z-1 ≠ 0 ∨ Y-Z ≠ 0
+  · have hp := decay_pos h hs hY hZ hu hw hoff
+    exact ⟨hp.le,fun he => (hp.ne' he).elim⟩
+  push Not at hoff
+  exact ⟨by simp [decrease,quadratic,hoff.1,hoff.2.1,hoff.2.2],fun _ => hoff.2.2⟩
+
+theorem change_balance {a B m σ H η q Y Z W u F : ℝ}
+    (ha : 0 < a) (hb : 0 < B) (hm : 0 < m) (hy : 0 < Y) (hz : 0 < Z) (hu : 0 < u)
+    (hf : F = W+η*((Z-1)+H*(Y-Z))) :
+    3/4*u*((1-1/Y)*(a*(W/u*(Z+σ*(Y-Z))-(1-σ)*(Y-Z)))+
+      a*(1-σ)/B*((1-1/Z)*(B*(Y-Z))))+
+      a/(2*m)*(2*F*(-m*(W+(Z-1)+q*(Y-Z))))+
+      a/(2*B)*η*(q+H/2)*(2*(Z-1)*(B*(Y-Z))) =
+    -a*decrease σ H η q Y Z W u := by
+  rw [hf]
+  unfold decrease quadratic
+  field_simp
+  ring
+end SAIRS.Certificate
+end
+
+noncomputable section
+open Set Filter Topology LongTime Real SAIRS.Certificate
+namespace SAIRS.Params
+variable (b : Params)
+
+def u₇ := b.a*b.B/b.L
+def y₇ (x : State) := x.2.1/b.Ae
+def z₇ (x : State) := x.2.2/b.Ie
+def w₇ (x : State) := b.P/b.L*(x.1-b.Se)
+def F₇ (x : State) := -b.P/(b.α*b.L)*(b.U x-b.ell*b.z x)
+def V₇ (x : State) :=
+  3/4*b.u₇*(ent 1 (b.y₇ x)+b.a*(1-b.σ₇)/b.B*ent 1 (b.z₇ x))+
+  b.a/(2*b.m)*b.F₇ x^2+b.a/(2*b.B)*b.η₇*(b.q₇+b.H₇/2)*(b.z₇ x-1)^2
+def loss₇ (x : State) :=
+  decrease b.σ₇ b.H₇ b.η₇ b.q₇ (b.y₇ x) (b.z₇ x) (b.w₇ x) b.u₇
+
+theorem u₇_pos (hr : 1 < b.R₀) : 0 < b.u₇ := div_pos (mul_pos b.a_pos b.B_pos) (b.L_pos hr)
+
+theorem velocity₇ (hr : 1 < b.R₀) (x : State) :
+    b.dI x/b.Ie = b.B*(b.y₇ x-b.z₇ x) := by
+  have ha := b.Ae_pos hr
+  have hi := b.Ie_pos hr
+  have hs : b.α*b.Ae-b.B*b.Ie = 0 := b.eqm_stat.2.2
+  unfold dI y₇ z₇
+  field_simp
+  linear_combination x.2.1*hs
+
+theorem A_balance (hr : 1 < b.R₀) (x : State) :
+    b.dA x/b.Ae = b.a*(b.w₇ x/b.u₇*(b.z₇ x+b.σ₇*(b.y₇ x-b.z₇ x))-
+      (1-b.σ₇)*(b.y₇ x-b.z₇ x)) := by
+  have ha := b.Ae_pos hr
+  have hi := b.Ie_pos hr
+  have hs := b.Se_pos
+  have hl := b.L_pos hr
+  have hp := b.P_pos
+  have h1 : b.w₇ x/b.u₇ = x.1/b.Se-1 := by
+    unfold w₇ u₇ Se
+    have hA := b.a_pos
+    have hB := b.B_pos
+    field_simp
+  have h2 : b.p*b.Se = b.a*b.σ₇ := by unfold Se σ₇ ι; ring
+  have h3 : b.q*b.Ie*b.Se = b.a*(1-b.σ₇)*b.Ae := by
+    have h : (b.p*b.Ae+b.q*b.Ie)*b.Se-b.a*b.Ae = 0 := b.eqm_stat.2.1
+    linear_combination h - b.Ae*h2
+  rw [h1]
+  unfold dA forceAt force z₇ y₇
+  field_simp
+  linear_combination x.1*x.2.1*b.Ie*h2+x.1*x.2.2*h3
+
+theorem rewrite₇ (hr : 1 < b.R₀) (x : State) :
+    b.z₇ x-1 = b.z x/b.Ie ∧ b.y₇ x-b.z₇ x = b.dI x/(b.Ie*b.B) := by
+  have hi := b.Ie_pos hr
+  constructor
+  · unfold z₇ z
+    field_simp
+  · have hv := b.velocity₇ hr x
+    rw [eq_div_iff (mul_pos hi b.B_pos).ne']
+    rw [div_eq_iff hi.ne'] at hv
+    rw [hv]; ring
+
+theorem bridge₇ (hr : 1 < b.R₀) (x : State) :
+    b.F₇ x = b.w₇ x+b.η₇*((b.z₇ x-1)+b.H₇*(b.y₇ x-b.z₇ x)) := by
+  rw [(b.rewrite₇ hr x).1,(b.rewrite₇ hr x).2]
+  have hp := b.P_pos
+  have hl := b.L_pos hr
+  have ha := b.hα
+  have hm := b.m_pos
+  have hd := b.D_pos
+  have he := b.ell_pos
+  have hb := b.B_pos
+  unfold F₇ U w₇ η₇ H₇ Ie
+  field_simp
+  ring
+
+theorem F_balance (hr : 1 < b.R₀) (x : State) :
+    -b.P/(b.α*b.L)*(b.dU x-b.ell*b.dI x) =
+      -b.m*(b.w₇ x+(b.z₇ x-1)+b.q₇*(b.y₇ x-b.z₇ x)) := by
+  rw [(b.rewrite₇ hr x).1,(b.rewrite₇ hr x).2]
+  have hp := b.P_pos
+  have hl := b.L_pos hr
+  have ha := b.hα
+  have hm := b.m_pos
+  have hd := b.D_pos
+  have hb := b.B_pos
+  have he : b.C-b.ell = b.a*b.B*b.ι+b.g := by unfold C ell Se ι; ring
+  unfold dU U j w₇ q₇ Ie
+  field_simp
+  linear_combination -b.dI x*he
+
+private theorem entropy_deriv₇ {f : ℝ → ℝ} {t d : ℝ}
+    (hd : HasDerivAt f d t) (hf : 0 < f t) :
+    HasDerivAt (fun s => ent 1 (f s)) ((1-1/f t)*d) t := by
+  refine (hd.sub ((hd.log hf.ne').const_mul 1)).congr_deriv ?_
+  ring
+
+theorem deriv₇ (hr : 1 < b.R₀) {y : ℝ → State} (w : b.Flow y)
+    (t : ℝ) (ht : 0 < t) (hi : inside (y t)) :
+    HasDerivAt (fun s => b.V₇ (y s)) (-b.a*b.loss₇ (y t)) t := by
+  have hy : 0 < b.y₇ (y t) := div_pos hi.2.1 (b.Ae_pos hr)
+  have hz : 0 < b.z₇ (y t) := div_pos hi.2.2 (b.Ie_pos hr)
+  have dY : HasDerivAt (fun s => b.y₇ (y s)) _ t :=
+    ((w.da t ht).div_const b.Ae).congr_deriv (b.A_balance hr _)
+  have dZ : HasDerivAt (fun s => b.z₇ (y s)) _ t :=
+    ((w.di t ht).div_const b.Ie).congr_deriv (b.velocity₇ hr _)
+  have dF : HasDerivAt (fun s => b.F₇ (y s)) _ t :=
+    (((w.DU ht).sub ((w.Dz ht).const_mul b.ell)).const_mul
+      (-b.P/(b.α*b.L))).congr_deriv (b.F_balance hr _)
+  refine (((((entropy_deriv₇ dY hy).add ((entropy_deriv₇ dZ hz).const_mul
+    (b.a*(1-b.σ₇)/b.B))).const_mul (3/4*b.u₇)).add ((dF.pow 2).const_mul (b.a/(2*b.m)))).add
+    (((dZ.sub_const 1).pow 2).const_mul (b.a/(2*b.B)*b.η₇*(b.q₇+b.H₇/2)))).congr_deriv ?_
+  simp only [Nat.cast_ofNat,Nat.reduceSub,pow_one]
+  exact change_balance b.a_pos b.B_pos b.m_pos hy hz (b.u₇_pos hr) (b.bridge₇ hr _)
+
+theorem Last.section_seven {b : Params} (h : b.Last) (hr : 1 < b.R₀)
+    (hg : 4*b.M^2 < 11*b.g*b.n) : b.GAS := by
+  refine ⟨b.stability hr,fun y w =>
+    w.energy_test hr b.V₇ (fun x => -b.a*b.loss₇ x) ?_ (b.deriv₇ hr w) ?_⟩
+  · intro x hx
+    have hy : 0 < b.y₇ x := div_pos hx.2.1 (b.Ae_pos hr)
+    have hz : 0 < b.z₇ x := div_pos hx.2.2 (b.Ie_pos hr)
+    have cy : Continuous b.y₇ := by unfold y₇; fun_prop
+    have cz : Continuous b.z₇ := by unfold z₇; fun_prop
+    have cw : Continuous b.w₇ := by unfold w₇; fun_prop
+    have cf : Continuous b.F₇ := by unfold F₇; fun_prop
+    unfold V₇ ent loss₇ decrease quadratic
+    constructor <;> fun_prop (disch := positivity)
+  · intro x hx
+    have hy : 0 < b.y₇ x := div_pos hx.2.1 (b.Ae_pos hr)
+    have hz : 0 < b.z₇ x := div_pos hx.2.2 (b.Ie_pos hr)
+    have hw : -b.w₇ x ≤ b.u₇ := by
+      unfold w₇ u₇ Se
+      have hp := b.P_pos
+      have hl := b.L_pos hr
+      field_simp
+      linarith only [mul_pos hp hx.1]
+    have hs : 0 ≤ 1-b.σ₇ := by
+      unfold σ₇ ι
+      rw [sub_nonneg,← mul_div_assoc,div_le_one b.P_pos]
+      exact le_add_of_nonneg_right (mul_pos b.hα b.hq).le
+    obtain ⟨hl,he⟩ := decay_zero (h.good₇ hg) hs hy hz (b.u₇_pos hr) hw
+    refine ⟨mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr b.a_pos.le) hl,?_⟩
+    intro h0
+    have h1 := he ((mul_eq_zero.mp h0).resolve_left (neg_ne_zero.mpr b.a_pos.ne'))
+    rw [(b.rewrite₇ hr x).2] at h1
+    exact (div_eq_zero_iff.mp h1).resolve_right (mul_pos (b.Ie_pos hr) b.B_pos).ne'
+
+end SAIRS.Params
+end
+
+#print axioms SAIRS.Params.Last.section_seven
+
+noncomputable section
+open Set Filter Topology
+namespace SAIRS.Params
+variable (b : Params)
+
+/-- Equivalence with the formula for R₀ in the question. -/
+theorem threshold_formula :
+    b.R₀ = (b.p+b.α*b.q/(b.di+b.μ))*(b.g+b.μ)/
+      ((b.α+b.da+b.μ)*(b.ν+b.g+b.μ)) := by
+  have hm : b.ν+b.g+b.μ = b.m := by unfold m; ring
+  rw [hm]
+  change b.P*((b.μ+b.g)/b.m)/(b.a*b.B) = (b.p+b.α*b.q/b.B)*(b.g+b.μ)/(b.a*b.m)
+  have ha := b.a_pos
+  have hb := b.B_pos
+  have hm' := b.m_pos
+  unfold P
+  field_simp
+  ring
+
+/-- All rate cases. The proof has no hypotheses on the ordering of the
+transmission rates or the sizes of any rates relative to the recovery rates. -/
+theorem global_stability (hr : 1 < b.R₀) : b.GAS := by
+  rcases le_or_gt b.P (b.p*b.a) with ha|ha
+  · exact b.section_four hr ha
+  rcases le_or_gt b.D (b.m*b.C) with hm|hm
+  · exact b.section_five hr ha.le hm
+  rcases le_or_gt b.p b.q with hp|hp
+  · let model : Model := ⟨b,hp,b.high_M ha,b.gM hm⟩
+    exact model.global_stability hr
+  have h : b.Last := ⟨ha,hm,hp⟩
+  rcases le_or_gt (11*b.g*b.n) (4*b.M^2) with hg|hg
+  · exact h.section_six hr hg
+  · exact h.section_seven hr hg
+
+/-- Limits for simplex trajectories in the four original coordinates. -/
+theorem four_limits {S A I R : ℝ → ℝ} (h : 1 < b.R₀)
+    (sys : ∀ t > 0, b.SolvesAt S A I R t)
+    (hc : ContinuousWithinAt (fun t => (S t,A t,I t)) (Ici 0) 0)
+    (hs : ∀ t ≥ 0, 0 ≤ S t ∧ 0 ≤ A t ∧ 0 ≤ I t ∧ 0 ≤ R t ∧ S t+A t+I t+R t = 1)
+    (h0 : 0 < A 0 + I 0) :
+    Tendsto S atTop (𝓝 b.Se) ∧ Tendsto A atTop (𝓝 b.Ae) ∧
+    Tendsto I atTop (𝓝 b.Ie) ∧ Tendsto R atTop (𝓝 (1-(b.Se+b.Ae+b.Ie))) := by
+  have hmem : ∀ t ≥ 0, 0 ≤ S t ∧ 0 ≤ A t ∧ 0 ≤ I t ∧ S t + A t + I t ≤ 1 := by
+    intro t ht
+    obtain ⟨hs',ha,hi,hr,htot⟩ := hs t ht
+    exact ⟨hs',ha,hi,by linarith only [hr,htot]⟩
+  have hl := (b.global_stability h).2 _ (b.flow_of_solves sys hc hmem h0)
+  refine ⟨hl.fst_nhds,hl.snd_nhds.fst_nhds,hl.snd_nhds.snd_nhds,?_⟩
+  have hr : Tendsto (fun t => 1-(S t+A t+I t)) atTop (𝓝 (1-(b.Se+b.Ae+b.Ie))) :=
+    tendsto_const_nhds.sub ((hl.fst_nhds.add hl.snd_nhds.fst_nhds).add hl.snd_nhds.snd_nhds)
+  apply hr.congr'
+  filter_upwards [eventually_gt_atTop (0 : ℝ)] with t ht
+  linarith only [(sys t ht).total]
+end SAIRS.Params
+end
+
+#print axioms SAIRS.Params.threshold_formula
+#print axioms SAIRS.Params.global_stability
+#print axioms SAIRS.Params.four_limits
+
+noncomputable section
+open Set Filter Topology LongTime Real Metric
+open scoped NNReal
+
+namespace SAIRS
+
+/-- A bounded Lipschitz field has a full solution. Picard–Lindelöf on
+each finite interval gives the patches. Uniqueness makes them agree. -/
+theorem bounded_solution {f : State → State} {K L : ℝ≥0} (hl : LipschitzWith K f)
+    (hb : ∀ x, ‖f x‖ ≤ L) (x : State) :
+    ∃ y : ℝ → State, y 0 = x ∧ ∀ t, HasDerivAt y (f (y t)) t := by
+  let r := fun t : ℝ => |t|+1
+  have hr (t : ℝ) : 0 < r t := by unfold r; positivity
+  have patches (t : ℝ) : ∃ y : ℝ → State, y 0 = x ∧
+      ∀ s ∈ Ioo (-(r t)) (r t), HasDerivAt y (f (y s)) s := by
+    let k : Icc (-(r t)) (r t) := ⟨0,neg_nonpos.mpr (hr t).le,(hr t).le⟩
+    let a : ℝ≥0 := ⟨L*r t,mul_nonneg L.coe_nonneg (hr t).le⟩
+    have hp : IsPicardLindelof (fun _ => f) k x a 0 L K := by
+      refine ⟨fun _ _ => hl.lipschitzOnWith,fun _ _ => continuousOn_const,
+        fun _ _ z _ => hb z,?_⟩
+      simp [k,a]
+      exact le_rfl
+    obtain ⟨y,hy,hd⟩ := hp.exists_eq_forall_mem_Icc_hasDerivWithinAt₀
+    exact ⟨y,hy,fun s hs => (hd s (Ioo_subset_Icc_self hs)).hasDerivAt
+      (Icc_mem_nhds hs.1 hs.2)⟩
+  choose g hg hd using patches
+  refine ⟨fun t => g t t,hg 0,?_⟩
+  have hit (t : ℝ) : t ∈ Ioo (-(r t)) (r t) :=
+    abs_lt.mp (lt_add_one |t|)
+  intro t
+  have he : (fun s => g s s) =ᶠ[𝓝 t] g t := by
+    filter_upwards [Ioo_mem_nhds (hit t).1 (hit t).2] with s hs
+    have hu := hr s
+    have hv := hr t
+    let R := min (r s) (r t)
+    have hp := lt_min hu hv
+    have sub₁ : Ioo (-R) R ⊆ Ioo (-(r s)) (r s) :=
+      Ioo_subset_Ioo (neg_le_neg (min_le_left _ _)) (min_le_left _ _)
+    have sub₂ : Ioo (-R) R ⊆ Ioo (-(r t)) (r t) :=
+      Ioo_subset_Ioo (neg_le_neg (min_le_right _ _)) (min_le_right _ _)
+    have eq := ODE_solution_unique_of_mem_Ioo (v := fun _ => f) (s := fun _ => univ)
+      (f := g s) (g := g t) (fun _ _ => hl.lipschitzOnWith)
+      (show (0 : ℝ) ∈ Ioo (-R) R from ⟨neg_neg_of_pos hp,hp⟩)
+      (fun u hu => ⟨hd s u (sub₁ hu),mem_univ _⟩) (fun u hu => ⟨hd t u (sub₂ hu),mem_univ _⟩)
+      ((hg s).trans (hg t).symm)
+    exact eq (abs_lt.mp (lt_min (abs_lt.mpr (hit s)) (abs_lt.mpr hs)))
+  exact (hd t t (hit t)).congr_of_eventuallyEq he
+
+theorem nonneg_invariant {f d : ℝ → ℝ} (h₀ : 0 ≤ f 0)
+    (hd : ∀ t, HasDerivAt f (d t) t) (hs : ∀ t, f t ≤ 0 → 0 ≤ d t) :
+    ∀ t ≥ 0, 0 ≤ f t := by
+  intro t ht
+  by_contra! hn
+  let ε := -f t/(t+1)
+  have hp : 0 < ε := div_pos (neg_pos.mpr hn) (by positivity)
+  have h := barrier (T := 0) (ε := 0) (f := fun t => f t+ε*t) (d := fun t => d t+ε)
+    (fun s _ => ((hd s).add ((hasDerivAt_id' s).const_mul ε)).congr_deriv (by ring))
+    (fun s h0 h1 => add_pos_of_nonneg_of_pos (hs s (by linarith only [h1,mul_nonneg hp.le h0])) hp)
+    t ht
+  rw [mul_zero,add_zero,min_eq_right h₀] at h
+  have eq : ε*(t+1) = -f t := div_mul_cancel₀ _ (by positivity)
+  linarith only [eq,h,hp]
+
+abbrev State4 := ℝ × ℝ × ℝ × ℝ
+def clip (x : ℝ) := min 1 (max 0 x)
+def capped (x : State) : State4 := (clip x.1,clip x.2.1,clip x.2.2,clip (rest x))
+def cube : Set State4 := Icc 0 1 ×ˢ Icc 0 1 ×ˢ Icc 0 1 ×ˢ Icc 0 1
+
+theorem compact_cube : IsCompact cube :=
+  isCompact_Icc.prod (isCompact_Icc.prod (isCompact_Icc.prod isCompact_Icc))
+
+theorem clip_mem (x : ℝ) : 0 ≤ clip x ∧ clip x ≤ 1 :=
+  ⟨le_min zero_le_one (le_max_left _ _),min_le_left _ _⟩
+
+theorem capped_mem (x : State) : capped x ∈ cube := by
+  exact ⟨clip_mem _,clip_mem _,clip_mem _,clip_mem _⟩
+
+theorem capped_lipschitz : ∃ K, LipschitzWith K capped := by
+  have hl {f : State → ℝ} {K : ℝ≥0} (hf : LipschitzWith K f) :=
+    (LipschitzWith.const (1 : ℝ)).min ((LipschitzWith.const 0).max hf)
+  have a : LipschitzWith 1 (fun x : State => x.1) := LipschitzWith.prod_fst
+  have e : LipschitzWith (1*1) (fun x : State => x.2.1) :=
+    LipschitzWith.prod_fst.comp LipschitzWith.prod_snd
+  have i : LipschitzWith (1*1) (fun x : State => x.2.2) :=
+    LipschitzWith.prod_snd.comp LipschitzWith.prod_snd
+  have r := (LipschitzWith.const 1).sub ((a.add e).add i)
+  exact ⟨_,(hl a).prodMk ((hl e).prodMk ((hl i).prodMk (hl r)))⟩
+
+namespace Params
+variable (b : Params)
+
+def flux (w : State4) : State :=
+  (b.μ*(w.2.1+w.2.2.1+w.2.2.2)+b.g*w.2.2.2-(b.ν+b.force w.2.1 w.2.2.1)*w.1,
+   b.force w.2.1 w.2.2.1*w.1-b.a*w.2.1, b.α*w.2.1-b.B*w.2.2.1)
+def extended := b.flux ∘ capped
+
+theorem smooth : ContDiff ℝ 1 b.flux := by unfold flux force; fun_prop
+
+theorem global_lipschitz : ∃ K, LipschitzWith K b.extended := by
+  obtain ⟨K,hK⟩ := b.smooth.contDiffOn.exists_lipschitzOnWith one_ne_zero
+    (show Convex ℝ cube from (convex_Icc _ _).prod ((convex_Icc _ _).prod
+      ((convex_Icc _ _).prod (convex_Icc _ _)))) compact_cube
+  obtain ⟨C,hC⟩ := capped_lipschitz
+  exact ⟨_,lipschitzOnWith_univ.mp (hK.comp hC.lipschitzOnWith (fun x _ => capped_mem x))⟩
+
+theorem extended_solution (x : State) :
+    ∃ y : ℝ → State, y 0 = x ∧ ∀ t, HasDerivAt y (b.extended (y t)) t := by
+  obtain ⟨K,hK⟩ := b.global_lipschitz
+  obtain ⟨C,hC⟩ := compact_cube.exists_bound_of_continuousOn
+    b.smooth.continuous.continuousOn
+  exact bounded_solution (L := ⟨max 0 C,le_max_left _ _⟩) hK
+    (fun u => (hC _ (capped_mem u)).trans (le_max_right _ _)) x
+
+end Params
+end SAIRS
+end
+
+noncomputable section
+open Set Filter Topology LongTime Real Metric
+open scoped NNReal
+
+namespace SAIRS
+
+theorem clip_zero {x : ℝ} (hx : x ≤ 0) : clip x = 0 := by
+  simp [clip,max_eq_left hx]
+
+theorem clip_id {x : ℝ} (hx : 0 ≤ x) (hx' : x ≤ 1) : clip x = x :=
+  (congrArg (min (1 : ℝ)) (max_eq_right hx)).trans (min_eq_right hx')
+
+theorem project {y : ℝ → State} {t : ℝ} {v : State} (hd : HasDerivAt y v t) :
+    HasDerivAt (fun s => (y s).1) v.1 t ∧
+    HasDerivAt (fun s => (y s).2.1) v.2.1 t ∧
+    HasDerivAt (fun s => (y s).2.2) v.2.2 t ∧
+    HasDerivAt (fun s => rest (y s)) (-(v.1+v.2.1+v.2.2)) t := by
+  have h₁ := hasFDerivAt_fst.comp_hasDerivAt t hd
+  have h₂ := hasFDerivAt_snd.comp_hasDerivAt t hd
+  have ha := hasFDerivAt_fst.comp_hasDerivAt t h₂
+  have hi := hasFDerivAt_snd.comp_hasDerivAt t h₂
+  exact ⟨h₁,ha,hi,((h₁.add ha).add hi).const_sub 1⟩
+
+namespace Params
+variable (b : Params)
+
+theorem extend_eq {x : State} (hx : x ∈ simplex) : b.extended x = b.field x := by
+  obtain ⟨hs,ha,hi,hr⟩ := hx
+  have he : x.1+x.2.1+x.2.2+rest x = 1 := by unfold rest; ring
+  have cap : capped x = (x.1,x.2.1,x.2.2,rest x) := by
+    unfold capped
+    rw [clip_id hs (by linarith),clip_id ha (by linarith),clip_id hi (by linarith),
+      clip_id hr (by linarith)]
+  unfold extended
+  rw [Function.comp_apply,cap]
+  simp only [flux,field,dS,dA,dI,forceAt,Prod.mk.injEq]
+  simpa only [and_true] using (show b.μ*(x.2.1+x.2.2+rest x)+b.g*rest x-(b.ν+b.force x.2.1 x.2.2)*x.1 = b.μ+b.g*rest x-(b.μ+b.ν+b.force x.2.1 x.2.2)*x.1 by linear_combination b.μ*he)
+
+theorem inward (x : State) :
+    (x.1 ≤ 0 → 0 ≤ (b.extended x).1) ∧
+    (x.2.1 ≤ 0 → 0 ≤ (b.extended x).2.1) ∧
+    (x.2.2 ≤ 0 → 0 ≤ (b.extended x).2.2) ∧
+    (rest x ≤ 0 → 0 ≤ -((b.extended x).1+(b.extended x).2.1+(b.extended x).2.2)) := by
+  have hs := (clip_mem x.1).1
+  have ha := (clip_mem x.2.1).1
+  have hi := (clip_mem x.2.2).1
+  have hr := (clip_mem (rest x)).1
+  have hg := b.hg
+  have hm := b.hμ
+  have hα := b.hα
+  have hp := b.hp
+  have hq := b.hq
+  simp only [extended,Function.comp_apply,flux,capped,force]
+  refine ⟨fun h => ?_,fun h => ?_,fun h => ?_,fun h => ?_⟩
+  · rw [clip_zero h,mul_zero,sub_zero]
+    positivity
+  · rw [clip_zero h,mul_zero,zero_add,mul_zero,sub_zero]
+    positivity
+  · rw [clip_zero h,mul_zero,sub_zero]
+    positivity
+  · rw [clip_zero h]
+    unfold a B
+    linarith only [mul_nonneg b.hda ha,mul_nonneg b.hdi hi,mul_nonneg b.hν hs]
+
+theorem invariant {y : ℝ → State} (hy : y 0 ∈ simplex)
+    (hd : ∀ t, HasDerivAt y (b.extended (y t)) t) : ∀ t ≥ 0, y t ∈ simplex := by
+  intro t ht
+  obtain ⟨hs,ha,hi,hr⟩ := hy
+  exact ⟨nonneg_invariant (f := fun t => (y t).1) hs (fun u => (project (hd u)).1)
+      (fun u => (b.inward (y u)).1) t ht,
+    nonneg_invariant (f := fun t => (y t).2.1) ha (fun u => (project (hd u)).2.1)
+      (fun u => (b.inward (y u)).2.1) t ht,
+    nonneg_invariant (f := fun t => (y t).2.2) hi (fun u => (project (hd u)).2.2.1)
+      (fun u => (b.inward (y u)).2.2.1) t ht,
+    nonneg_invariant (f := fun t => rest (y t)) hr (fun u => (project (hd u)).2.2.2)
+      (fun u => (b.inward (y u)).2.2.2) t ht⟩
+
+/-- Every admissible initial point has a solution for all positive time.
+The chosen representative also satisfies the differential equation at zero. -/
+theorem exists_flow {x : State} (hx : x ∈ simplex) (h : 0 < x.2.1+x.2.2) :
+    ∃ y, b.Flow y ∧ y 0 = x ∧ ∀ t ≥ 0, HasDerivAt y (b.field (y t)) t := by
+  obtain ⟨y,hy,hd⟩ := b.extended_solution x
+  have hi := b.invariant (hy.symm ▸ hx : y 0 ∈ simplex) hd
+  have he (t : ℝ) (ht : 0 ≤ t) : HasDerivAt y (b.field (y t)) t := by
+    rw [← b.extend_eq (hi t ht)]
+    exact hd t
+  refine ⟨y,⟨hi,by rwa [hy],(hd 0).continuousAt.continuousWithinAt,?_,?_,?_⟩,hy,he⟩
+  · exact fun t ht => (project (he t ht.le)).1
+  · exact fun t ht => (project (he t ht.le)).2.1
+  · exact fun t ht => (project (he t ht.le)).2.2.1
+
+theorem Flow.right_deriv {b : Params} {y : ℝ → State} (w : b.Flow y)
+    {t : ℝ} (ht : 0 ≤ t) : HasDerivWithinAt y (b.field (y t)) (Ici t) t := by
+  rcases ht.eq_or_lt with he|he
+  · subst t
+    apply hasDerivWithinAt_Ici_of_tendsto_deriv (s := Ioi 0)
+      (fun u hu => (w.deriv hu).differentiableAt.differentiableWithinAt)
+      (w.cont.mono Ioi_subset_Ici_self) self_mem_nhdsWithin
+    have hl : Tendsto (fun s => b.field (y s)) (𝓝[>] 0) (𝓝 (b.field (y 0))) :=
+      b.contField.continuousAt.tendsto.comp (w.cont.mono Ioi_subset_Ici_self)
+    apply hl.congr'
+    filter_upwards [self_mem_nhdsWithin] with s hs
+    exact (w.deriv hs).deriv.symm
+  · exact (w.deriv he).hasDerivWithinAt
+
+theorem unique_flow {y v : ℝ → State} (w : b.Flow y) (u : b.Flow v)
+    (he : y 0 = v 0) : EqOn y v (Ici 0) := by
+  obtain ⟨K,hK⟩ := b.global_lipschitz
+  intro t ht
+  have hd {x : ℝ → State} (a : b.Flow x) (s : ℝ) (hs : s ∈ Ico 0 t) :
+      HasDerivWithinAt x (b.extended (x s)) (Ici s) s := by
+    rw [b.extend_eq (a.phy s hs.1)]
+    exact a.right_deriv hs.1
+  exact ODE_solution_unique (v := fun _ => b.extended) (fun _ => hK)
+    (w.continuous.mono Icc_subset_Ici_self) (hd w)
+    (u.continuous.mono Icc_subset_Ici_self) (hd u) he (right_mem_Icc.mpr ht)
+end Params
+end SAIRS
+end
+
+#print axioms SAIRS.Params.exists_flow
+#print axioms SAIRS.Params.unique_flow
+
+noncomputable section
+open Set Filter Topology Real Metric
+namespace SAIRS
+
+/-- The domain of the endemic stability assertion, in the order S,A,I,R. -/
+def admissible (x : State4) : Prop :=
+  0 ≤ x.1 ∧ 0 ≤ x.2.1 ∧ 0 ≤ x.2.2.1 ∧ 0 ≤ x.2.2.2 ∧
+  x.1+x.2.1+x.2.2.1+x.2.2.2 = 1 ∧ 0 < x.2.1+x.2.2.1
+
+def dropR (x : State4) : State := (x.1,x.2.1,x.2.2.1)
+def addR (x : State) : State4 := (x.1,x.2.1,x.2.2,rest x)
+
+@[fun_prop] theorem contDrop : Continuous dropR := by unfold dropR; fun_prop
+@[fun_prop] theorem contAdd : Continuous addR := by unfold addR rest; fun_prop
+
+theorem to_three {x : State4} (h : admissible x) :
+    dropR x ∈ simplex ∧ 0 < (dropR x).2.1+(dropR x).2.2 ∧ addR (dropR x) = x := by
+  obtain ⟨hs,ha,hi,hr,he,hl⟩ := h
+  have hrest : rest (dropR x) = x.2.2.2 := by simp only [rest,dropR]; linarith only [he]
+  exact ⟨⟨hs,ha,hi,hr.trans_eq hrest.symm⟩,hl,Prod.ext rfl (Prod.ext rfl (Prod.ext rfl hrest))⟩
+
+theorem to_four {x : State} (hx : x ∈ simplex) (h : 0 < x.2.1+x.2.2) :
+    admissible (addR x) := by
+  exact ⟨hx.1,hx.2.1,hx.2.2.1,hx.2.2.2,by simp only [addR,rest]; ring,h⟩
+
+namespace Params
+variable (b : Params)
+
+/-- The four original equations, with no coordinate dropped. -/
+def rhs (x : State4) : State4 :=
+  let S := x.1
+  let A := x.2.1
+  let I := x.2.2.1
+  let R := x.2.2.2
+  (b.μ-(b.p*A+b.q*I)*S-(b.μ+b.ν)*S+b.g*R,
+   (b.p*A+b.q*I)*S-(b.α+b.da+b.μ)*A,
+   b.α*A-(b.di+b.μ)*I,
+   b.da*A+b.di*I+b.ν*S-(b.g+b.μ)*R)
+
+/-- No trajectory constraints are built into the solution definition. -/
+def Solution (y : ℝ → State4) : Prop :=
+  ContinuousOn y (Ici 0) ∧ ∀ t > 0, HasDerivAt y (b.rhs (y t)) t
+
+theorem rhs_eq (x : State) :
+    b.rhs (addR x) = (b.dS x,b.dA x,b.dI x,-(b.dS x+b.dA x+b.dI x)) := by
+  simp only [rhs,addR,rest,dS,dA,dI,forceAt,force,a,B,Prod.mk.injEq]
+  constructor <;> first | ring1 | exact ⟨trivial,trivial,by ring⟩
+
+theorem lift_solution {y : ℝ → State} (w : b.Flow y) : b.Solution (addR ∘ y) := by
+  refine ⟨contAdd.comp_continuousOn w.continuous,?_⟩
+  intro t ht
+  obtain ⟨hs,ha,hi,hr⟩ := project (w.deriv ht)
+  rw [Function.comp_apply,b.rhs_eq]
+  exact hs.prodMk (ha.prodMk (hi.prodMk hr))
+
+theorem rhs_smooth : ContDiff ℝ 1 b.rhs := by unfold rhs; fun_prop
+
+/-- A finite solution segment can be compared with the global solution
+without assuming any bound or sign condition along the segment. -/
+theorem unique_segment {f g : ℝ → State4} {T : ℝ}
+    (hf : ContinuousOn f (Icc 0 T)) (hdf : ∀ t ∈ Ioo 0 T, HasDerivAt f (b.rhs (f t)) t)
+    (hg : ContinuousOn g (Icc 0 T)) (hdg : ∀ t ∈ Ioo 0 T, HasDerivAt g (b.rhs (g t)) t)
+    (he : f 0 = g 0) : EqOn f g (Icc 0 T) := by
+  have right {y : ℝ → State4} (hy : ContinuousOn y (Icc 0 T))
+      (hd : ∀ t ∈ Ioo 0 T, HasDerivAt y (b.rhs (y t)) t)
+      (u : ℝ) (hu : u ∈ Ico 0 T) : HasDerivWithinAt y (b.rhs (y u)) (Ici u) u := by
+    rcases hu.1.eq_or_lt with h|h
+    · subst u
+      have hp : 0 < T := hu.2
+      have hmem : Ioo 0 T ∈ 𝓝[>] (0 : ℝ) := Ioo_mem_nhdsGT hp
+      have hc := (hy 0 (left_mem_Icc.mpr hp.le)).mono Ioo_subset_Icc_self
+      apply hasDerivWithinAt_Ici_of_tendsto_deriv (s := Ioo 0 T)
+        (fun t ht => (hd t ht).differentiableAt.differentiableWithinAt) hc hmem
+      have ht : Tendsto y (𝓝[>] 0) (𝓝 (y 0)) :=
+        hc.mono_left (le_inf nhdsWithin_le_nhds (le_principal_iff.mpr hmem))
+      apply (b.rhs_smooth.continuous.continuousAt.tendsto.comp ht).congr'
+      filter_upwards [hmem] with t h
+      exact (hd t h).deriv.symm
+    · exact (hd u ⟨h,hu.2⟩).hasDerivWithinAt
+  obtain ⟨a,ha⟩ := isCompact_Icc.exists_bound_of_continuousOn hf
+  obtain ⟨c,hc⟩ := isCompact_Icc.exists_bound_of_continuousOn hg
+  obtain ⟨K,hK⟩ := b.rhs_smooth.contDiffOn.exists_lipschitzOnWith one_ne_zero
+    (convex_closedBall (0 : State4) (max a c)) (isCompact_closedBall _ _)
+  exact ODE_solution_unique_of_mem_Icc_right (v := fun _ => b.rhs)
+    (s := fun _ => closedBall 0 (max a c)) (fun _ _ => hK)
+    hf (right hf hdf) (fun t ht => by
+      rw [mem_closedBall,dist_zero_right]
+      exact le_max_of_le_left (ha t (Ico_subset_Icc_self ht)))
+    hg (right hg hdg) (fun t ht => by
+      rw [mem_closedBall,dist_zero_right]
+      exact le_max_of_le_right (hc t (Ico_subset_Icc_self ht))) he
+
+theorem solution_unique {f g : ℝ → State4} (hf : b.Solution f) (hg : b.Solution g)
+    (he : f 0 = g 0) : EqOn f g (Ici 0) := by
+  intro t ht
+  exact b.unique_segment (T := t) (hf.1.mono Icc_subset_Ici_self)
+    (fun u hu => hf.2 u hu.1) (hg.1.mono Icc_subset_Ici_self)
+    (fun u hu => hg.2 u hu.1) he (right_mem_Icc.mpr ht)
+
+theorem from_initial {x : State4} (h : admissible x) :
+    ∃ y, b.Flow y ∧ addR (y 0) = x := by
+  obtain ⟨hx,hl,he⟩ := to_three h
+  obtain ⟨y,w,hy,_⟩ := b.exists_flow hx hl
+  exact ⟨y,w,by rwa [hy]⟩
+
+theorem representation {f : ℝ → State4} (hf : b.Solution f) (h : admissible (f 0)) :
+    ∃ y, b.Flow y ∧ EqOn f (addR ∘ y) (Ici 0) := by
+  obtain ⟨y,w,h0⟩ := b.from_initial h
+  exact ⟨y,w,b.solution_unique hf (b.lift_solution w) h0.symm⟩
+
+end Params
+end SAIRS
+end
+
+noncomputable section
+open Set Filter Topology Metric
+namespace SAIRS.Params
+variable (b : Params)
+
+theorem endemic₄ (hr : 1 < b.R₀) :
+    admissible (addR b.eqm) ∧ b.rhs (addR b.eqm) = 0 ∧
+    ∀ x, admissible x → b.rhs x = 0 → x = addR b.eqm := by
+  obtain ⟨hp,_,ha,hi⟩ := b.equilibrium hr
+  obtain ⟨hs,h₁,h₂⟩ := b.eqm_stat
+  refine ⟨to_four hp (add_pos ha hi),?_,?_⟩
+  · rw [b.rhs_eq,hs,h₁,h₂]
+    simp
+  intro x hx hstat
+  obtain ⟨hy,hl,he⟩ := to_three hx
+  have hf : b.field (dropR x) = 0 := by
+    have h : b.rhs (addR (dropR x)) = 0 := by rwa [he]
+    rw [b.rhs_eq] at h
+    exact congrArg dropR h
+  have hz : 0 < (dropR x).2.2 := by
+    apply hy.2.2.1.lt_of_ne
+    intro h0
+    have hd : b.dI (dropR x) = 0 := congrArg (fun z : State => z.2.2) hf
+    simp only [dI,← h0,add_zero,mul_zero,sub_zero] at hl hd
+    exact (mul_pos b.hα hl).ne' hd
+  exact he.symm.trans (congrArg addR (b.endemic_unique hz hf))
+
+theorem stable₄ (hr : 1 < b.R₀) :
+    ∀ ε > (0 : ℝ), ∃ δ > (0 : ℝ), ∀ y, b.Solution y → admissible (y 0) →
+      dist (y 0) (addR b.eqm) < δ → ∀ t ≥ 0, dist (y t) (addR b.eqm) < ε := by
+  intro ε hε
+  obtain ⟨r,hr₁,hr₂⟩ := Metric.continuousAt_iff.mp
+    (contAdd.continuousAt (x := b.eqm)) ε hε
+  obtain ⟨s,hs₁,hs₂⟩ := b.stability hr r hr₁
+  obtain ⟨δ,hδ,hd⟩ := Metric.continuousAt_iff.mp
+    (contDrop.continuousAt (x := addR b.eqm)) s hs₁
+  refine ⟨δ,hδ,?_⟩
+  intro y hy h₀ hdist t ht
+  obtain ⟨v,w,he⟩ := b.representation hy h₀
+  have hv : dist (v 0) b.eqm < s := by
+    have hp := hd hdist
+    rw [he (self_mem_Ici)] at hp
+    exact hp
+  rw [he ht]
+  exact hr₂ (hs₂ v w hv t ht)
+
+theorem converges₄ (hr : 1 < b.R₀) {y : ℝ → State4} (hy : b.Solution y)
+    (h : admissible (y 0)) : Tendsto y atTop (𝓝 (addR b.eqm)) := by
+  obtain ⟨v,w,he⟩ := b.representation hy h
+  refine (contAdd.continuousAt.tendsto.comp ((b.global_stability hr).2 _ w)).congr' ?_
+  filter_upwards [eventually_ge_atTop (0 : ℝ)] with t ht
+  exact (he ht).symm
+
+/-- Every finite forward solution in the original coordinates with admissible
+initial point is the restriction of a global solution. -/
+theorem continuation {T : ℝ} {f : ℝ → State4} (h : admissible (f 0))
+    (hc : ContinuousOn f (Icc 0 T))
+    (hd : ∀ t ∈ Ioo 0 T, HasDerivAt f (b.rhs (f t)) t) :
+    ∃ g, b.Solution g ∧ g 0 = f 0 ∧ EqOn f g (Icc 0 T) := by
+  obtain ⟨y,w,he⟩ := b.from_initial h
+  have hv := b.lift_solution w
+  exact ⟨_,hv,he,b.unique_segment hc hd (hv.1.mono Icc_subset_Ici_self)
+    (fun t ht => hv.2 t ht.1) he.symm⟩
+
+/-- Conjecture 15 for the nonnegative constant rates in Params, with
+μ, α, β_I strictly positive. The domain is the closed population simplex
+minus the invariant edge A = I = 0.
+
+The five conclusions are existence and uniqueness of the endemic equilibrium,
+existence of solutions, uniqueness for nonnegative time, forward invariance
+together with attraction, and Lyapunov stability. The last two use all four
+coordinates with the ordinary product topology and max distance. -/
+theorem conjecture15
+    (hr : 1 < (b.p+b.α*b.q/(b.di+b.μ))*(b.g+b.μ)/
+      ((b.α+b.da+b.μ)*(b.ν+b.g+b.μ))) :
+    (admissible (addR b.eqm) ∧ b.rhs (addR b.eqm) = 0 ∧
+      ∀ x, admissible x → b.rhs x = 0 → x = addR b.eqm) ∧
+    (∀ x, admissible x → ∃ y, b.Solution y ∧ y 0 = x) ∧
+    (∀ y v, b.Solution y → b.Solution v → y 0 = v 0 → EqOn y v (Ici 0)) ∧
+    (∀ y, b.Solution y → admissible (y 0) →
+      (∀ t ≥ 0, admissible (y t)) ∧ Tendsto y atTop (𝓝 (addR b.eqm))) ∧
+    (∀ ε > (0 : ℝ), ∃ δ > (0 : ℝ), ∀ y, b.Solution y → admissible (y 0) →
+      dist (y 0) (addR b.eqm) < δ → ∀ t ≥ 0, dist (y t) (addR b.eqm) < ε) := by
+  rw [← b.threshold_formula] at hr
+  refine ⟨b.endemic₄ hr,?_,fun _ _ hy hv => b.solution_unique hy hv,?_,b.stable₄ hr⟩
+  · intro x hx
+    obtain ⟨y,w,h⟩ := b.from_initial hx
+    exact ⟨_,b.lift_solution w,h⟩
+  · intro y hy h₀
+    refine ⟨?_,b.converges₄ hr hy h₀⟩
+    obtain ⟨v,w,he⟩ := b.representation hy h₀
+    intro t ht
+    rw [he ht]
+    exact to_four (w.phy t ht) (w.live t ht)
+
+end SAIRS.Params
+end
+
+#print axioms SAIRS.Params.continuation
+#print axioms SAIRS.Params.conjecture15
 ```
