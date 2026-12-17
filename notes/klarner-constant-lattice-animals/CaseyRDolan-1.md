@@ -5,10 +5,13 @@ Companion to [the evidence folder](../../evidence/klarner-constant-lattice-anima
 * `rim_bound` works with an arbitrary finite nonempty set of sites in $\mathbb Z^2$. It proves that at least three outgoing incidences remain after allowing one lost incidence per site, truncated at zero locally.
 * `local_bound` checks the branch weights. `kraft` proves the finite tree inequality for any pruned tree of legal queries. `counts_blocks` uses the lattice bound and the block incidences, and `denom` combines the budgets. `count_bound` bounds the number of leaves times the minimum transcript mass by one for a class of fixed $n,P,Z$.
 * `Exact.small` and `Exact.large` check the final two cross-products separately. For the former, $s=3021/5000$ and $x/y=(1979\cdot5000)/(1979\cdot5000+3021^2)$. For the latter, the integer numerators include 14 interior horizontal factors, 15 vertical factors and 14 interior site factors, in units of $10^{-7}$. The middle vertical factor appears once. The two seam constants use units of $10^{-6}$.
+* `Klarner.Returns.subset_bound` proves that retaining any subset of successor states, decreasing nonnegative edge coefficients and rounding down nonnegatively at each step gives a lower sum. The induction includes arbitrary terminal payoff bounds. `renumber` permits an injective change of index, and `deduct` gives the direction of the upper bound after subtraction. For the return scan, interpret each layer as the transitions across a cut for a particular family of admissible paths. Multiple choices can be separated into different intermediate states. The restriction must apply to lower sums only.
 
-The interface is conditional. The mathematical proof in the evidence file supplies the injection into the tree, the per-block and global hypotheses in `Block` and `Fits`, and the identification of the arithmetic expressions with the class bounds. Lean does not check the return computation or its combinatorial justification. The formal results here do not assert a standalone theorem about the limiting growth constant.
+The interface is conditional. The mathematical proof in the evidence file supplies the injection into the tree, the per-block and global hypotheses in `Block` and `Fits`, and the identification of the arithmetic expressions with the class bounds. Identifying the implemented arrays with the hypotheses of the subset lemma, and justifying the deductions as valid savings, remain outside the formalization. The formal results here do not assert a standalone theorem about the limiting growth constant.
 
 ```lean
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Data.Finset.Max
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
@@ -353,4 +356,79 @@ theorem large : 0 < KN ∧ KN < KD ∧
 end Exact
 
 end Klarner
+
+/-!
+A supplementary lemma for the subset used in the height-14 calculation.
+An index here names an original state, including any terminal states.
+Integrating this lemma with the packed array implementation still needs
+the state and coefficient correspondence described in the evidence.
+-/
+
+namespace Klarner.Returns
+open Finset
+
+structure Layer where
+  full : Finset ℕ
+  keep : Finset ℕ
+  subset : keep ⊆ full
+  cost : ℕ → ℕ → ℚ
+  nonneg : ∀ i j, 0 ≤ cost i j
+  lower : ℕ → ℕ → ℚ
+  lower_nonneg : ∀ i j, 0 ≤ lower i j
+  lower_price : ∀ i j, lower i j ≤ cost i j
+  round : ℚ → ℚ
+  down : ∀ z, 0 ≤ z → 0 ≤ round z ∧ round z ≤ z
+
+/-- The full sum starts at i and traverses the list in order. -/
+def fullSum (terminal : ℕ → ℚ) : List Layer → ℕ → ℚ
+  | [], i => terminal i
+  | T :: rest, i =>
+    ∑ j ∈ T.full, T.cost i j * fullSum terminal rest j
+
+/-- The reduced sum may also use downward rounding at each edge. -/
+def lowerSum (terminal : ℕ → ℚ) : List Layer → ℕ → ℚ
+  | [], i => terminal i
+  | T :: rest, i =>
+    ∑ j ∈ T.keep, T.round (T.lower i j * lowerSum terminal rest j)
+
+/-- No requirement on how the retained indices were selected. -/
+theorem subset_bound (f g : ℕ → ℚ) (hg : ∀ i, 0 ≤ g i) (hgf : ∀ i, g i ≤ f i)
+    (layers : List Layer) (i : ℕ) :
+    0 ≤ lowerSum g layers i ∧ lowerSum g layers i ≤ fullSum f layers i := by
+  induction layers generalizing i with
+  | nil => exact ⟨hg i, hgf i⟩
+  | cons T rest ih =>
+    have hc : ∀ j, 0 ≤ T.lower i j * lowerSum g rest j :=
+      fun j => mul_nonneg (T.lower_nonneg i j) (ih j).1
+    simp only [lowerSum, fullSum]
+    constructor
+    · exact sum_nonneg (fun j _ => (T.down _ (hc j)).1)
+    · calc
+        _ ≤ ∑ j ∈ T.keep, T.cost i j * fullSum f rest j := by
+          apply sum_le_sum
+          intro j _
+          exact (T.down _ (hc j)).2.trans
+            (mul_le_mul (T.lower_price i j) (ih j).2 (ih j).1 (T.nonneg i j))
+        _ ≤ ∑ j ∈ T.full, T.cost i j * fullSum f rest j := by
+          apply sum_le_sum_of_subset_of_nonneg T.subset
+          intro j _ _
+          exact mul_nonneg (T.nonneg i j) ((ih j).1.trans (ih j).2)
+
+/-- A compressed array indexed by a strictly increasing list counts
+each retained state once, including in the presence of a tie in score. -/
+theorem renumber (indices : Finset ℕ) (original : ℕ → ℕ) (price : ℕ → ℚ)
+    (unique : Set.InjOn original (↑indices : Set ℕ)) :
+    (∑ j ∈ indices.image original, price j) =
+      ∑ j ∈ indices, price (original j) := by
+  exact sum_image unique
+
+/-- Deducting a certified lower sum preserves the upper bound. -/
+theorem deduct (total charge upper estimate : ℚ)
+    (ht : total ≤ upper) (he : estimate ≤ charge) :
+    total - charge ≤ upper - estimate := sub_le_sub ht he
+
+#print axioms subset_bound
+#print axioms renumber
+#print axioms deduct
+end Klarner.Returns
 ```
