@@ -6,6 +6,10 @@ Two changes contribute. For small perimeter I count every known neighbor of the 
 
 Run `python3 -I run.py` with assertions enabled and the repository dependencies. It generates every table in memory. The computation checks local code weights, constructs the strip and return estimates, verifies their inequalities including tails, and performs the final comparisons in rational arithmetic. The mathematical arguments justifying the checks follow. The accompanying note contains a Lean proof of the finite coding lemma with explicit hypotheses.
 
+## AI disclosure
+
+OpenAI Codex (GPT-6) generated this contribution, including the mathematical argument, the verifier changes and the Lean note. The program builds on prior contributors’ work as credited below. Local checks do not constitute independent review.
+
 ## Exploration
 
 An animal is a finite nonempty edge-connected set of lattice sites, up to translation. Let $n$ be its number of sites, $P$ its number of edges to vacant sites, and $I$ its number of internal edges. Then $I=2n-P/2$. Write $Z=I-(n-1)=n+1-P/2$.
@@ -100,7 +104,15 @@ Only the lower sums for deductions in `reflection_gain` use the following modifi
 
 For clarity, the strip argument is used as follows. For each placement, decompose the animal into connected pieces in consecutive closed strips as in #971. A newly visited seam run creates a marked call across that seam. The shared run fixes the displacement, so the ordered pieces reconstruct the animal. For each mark and pair of endpoint codes, the recomputed upper sum after allowable deductions, multiplied by $\beta^l$, is at most $Q$ times the proposed call bound. The comparison for a blocked singleton uses its exact weight. The inequalities give the call bounds by induction at any finite depth. The forward and backward supersolutions give a finite sum at the unmarked root. Taking increasing depth limits for nonnegative weights gives a finite placement sum.
 
-Set $B=(\prod h_i)(\prod v_i)$, $J=\beta B\prod z_i$ and $K=QB$. Multiply placement weights over the $D$ phases in each of two orientations. Every site receives every site weight twice, including $\beta$. Each internal edge receives $B$ once, and horizontal and vertical runs total $P/2$ by counting exposed ends. This gives $J^{2n}K^{-P/2}$. The geometric mean is bounded by the arithmetic mean for each animal, so the sum over animals of $J^{n/D}K^{-P/(4D)}$ is finite. Since $0<K<1$, the growth rate for $P>\rho n$ is at most $J^{-1/D}K^{\rho/(4D)}$.
+The products use the **full reflected arrays** in the verifier. With $h_i,z_i$ indexed from 1 to 14 and $v_i$ from 1 to 15, write
+$
+ B=\left(\prod_{i=1}^{7}h_i\right)^2
+   \left(\prod_{i=1}^{7}v_i\right)^2 v_8,\qquad
+ J=\beta B\left(\prod_{i=1}^{7}z_i\right)^2,\qquad K=QB.
+$
+Here $v_1=v_{15}=0.782$ and the middle factor $v_8=1.067$ occurs once. Thus $K\approx0.965710651$. The squares in these formulas come from reflection within the strip. The following count over two orientations is a separate step.
+
+Multiply placement weights over the $D$ phases in each of two orientations. Every site receives every site weight twice, including $\beta$. Each internal edge receives $B$ once, and horizontal and vertical runs total $P/2$ by counting exposed ends. This gives $J^{2n}K^{-P/2}$. The geometric mean is bounded by the arithmetic mean for each animal, so the sum over animals of $J^{n/D}K^{-P/(4D)}$ is finite. Since $0<K<1$, the growth rate for $P>\rho n$ is at most $J^{-1/D}K^{\rho/(4D)}$.
 
 ## Strict comparisons
 
